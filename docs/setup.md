@@ -39,23 +39,13 @@ If the dashboard cannot start, use View log in the launcher. Check for a previou
 
 Graphs requires Discord sync to import original Revolution reports. The local log reader alone cannot supply the images.
 
-1. In Revolution, send each account’s hourly webhook to its own private Discord text channel. Keep the webhook URL inside Revolution. See [Revolution’s Discord guide](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/).
-2. In the [Discord developer portal](https://discord.com/developers/applications) create a separate bot for reading those channels. Enable Message Content Intent under Bot. Install it with the bot scope and restrict permissions to View Channel and Read Message History in the selected channels. Administrator and Send Messages are unnecessary.
-3. In Discord enable Developer Mode in Advanced settings. Right-click each channel and copy its channel ID. Copy the server ID to enable the optional channel shortcut.
-4. Set these variables on the Windows account that starts the shared dashboard server. Windows user environment variables keep the token outside the shared folder. Restart the launcher after changing them. A private backend/.env also works if every person with access to that folder is trusted. Never send bot tokens or webhook URLs in screenshots.
+1. Give each Revolution account its own Discord report channel. Enable hourly reports in Revolution. The bot needs View Channel and Read Message History. Enable Message Content Intent in the Discord Developer Portal to read webhook embeds.
+2. Open Dashboard at localhost on the host PC. In **Macro Accounts**, click **Discord** beside the profile. Remote settings require password-protected HTTPS.
+3. Enter a bot token and channel ID. User ID is optional and saved for reference only. The report reader sends no messages. Never share the token. Reset any exposed token in Discord and update Revolution if it uses the same bot.
+4. Click **Test & save**. Dashboard checks the bot identity and channel history endpoint before saving. A failed check leaves the previous connection intact. Check **Graphs** for sync status. The first sync checks up to 100 recent messages and repeats every minute.
+5. Repeat for each alt from the same Dashboard. Keep the Windows host account consistent when starting shared services. Windows protects the settings per user in %LOCALAPPDATA%\Dashboard. Disconnect clears the profile connection and retains imported reports.
 
-```dotenv
-REVO_REPORT_TOKEN=
-REVO_SERVER_ID=
-REVO_CHANNEL_MAIN=
-REVO_CHANNEL_ALT1=
-REVO_CHANNEL_ALT2=
-REVO_CHANNEL_ALT3=
-```
-
-Use the raw token without a Bot prefix. Optionally set REVO_WEBHOOK_ID_MAIN or the corresponding alt variable to the numeric ID of a single allowed webhook. A webhook ID is different from its URL and token. Channel IDs must be unique per slot.
-
-5. Start the dashboard host first. Check **Graphs** for the selected account’s sync status. Connected means Discord accepted the channel history request. The first read checks the latest 100 messages. The collector polls again every minute for newer messages. It imports webhook embeds titled Hourly Report. For direct bot posts, configure REVO_REPORT_BOT_ID_MAIN or the corresponding alt variable with the author’s bot ID. A webhook filter restricts imports to that webhook. On Windows the main slot can also use a locally protected report connection in %LOCALAPPDATA%\Dashboard\main-reports.dpapi. Remove that file and restart to unlink it. Image-only reports cannot supply precise buff numbers. Check the channel, message intent and webhook filter if imports remain empty. A 401 indicates a token issue and a 403 usually means missing channel access.
+Reports must include an Hourly Report embed from the configured bot or a webhook. Images alone cannot supply precise buff numbers. Existing environment settings remain available until a profile is configured or disconnected in Dashboard. A configured REVO_WEBHOOK_ID_MAIN or equivalent alt filter limits imports to that webhook.
 
 ## Commands
 

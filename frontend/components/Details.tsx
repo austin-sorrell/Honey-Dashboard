@@ -1,4 +1,5 @@
 'use client'
+import ReportConnection from './ReportConnection'
 import { ImageViewer } from './ImageViewer'
 import { GameLabel } from './GameLabel'
 import { useEffect, useRef, useState } from 'react'
@@ -227,6 +228,7 @@ export function MacroAccounts({
   const accountName = useAccountName()
   const [deleting, setDeleting] = useState<Data['accounts'][number] | null>(null)
   const [picture,setPicture]=useState<Data['accounts'][number] | null>(null)
+  const [connection,connectReports]=useState<Data["accounts"][number] | null>(null)
   const [menu, setMenu] = useState<Scope | null>(null)
   const menuBox = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -293,6 +295,7 @@ export function MacroAccounts({
                 <span className="state-tag" data-health={a.health}><i/>{a.health}</span>
               </div>
               <div className="profile-tools">
+                <button className="report-link" aria-label={"Discord for "+a.name} onClick={()=>connectReports(a)}><Link2 size={15}/>Discord</button>
                 <button className="profile-analytics" onClick={()=>analytics(a.id)}><ChartNoAxesColumn size={16}/>View analytics</button>
                   <div className="action-menu" ref={menu===a.id ? menuBox : undefined}>
                     <button aria-label={'Actions for '+a.name} aria-expanded={menu===a.id} onClick={() => setMenu(menu===a.id ? null : a.id)}><MoreHorizontal size={16}/></button>
@@ -319,6 +322,7 @@ export function MacroAccounts({
           </section>
         })}
       </div>
+      {connection && <ReportConnection account={connection} close={()=>connectReports(null)}/>}
       {picture && <PictureEditor account={picture} refresh={refresh} close={()=>setPicture(null)}/>}
       {deleting && <Modal title={'Delete '+deleting.name+'?'} close={() => setDeleting(null)}>
         <p>This deletes the account and its saved screenshots, reports and telemetry. This cannot be undone.</p>
@@ -608,7 +612,7 @@ export function Gallery({
       <section className="panel graph-latest">
         <header><h2>Latest hourly report</h2>{latest && remove(latest,true)}</header>
         {latestPage?.sync && <small className="report-caption">Revolution Macro · Discord sync · {latestPage.sync}</small>}
-        {latest ? preview(latest,true) : <p className="table-empty">{!latestPage?'Loading latest report…':latestPage.sync==='Not connected'?'Connect this account’s Revolution hourly report channel in backend/.env. See docs/setup.md for Discord settings.':'Waiting for a Revolution hourly graph. Check the hourly report webhook for this account.' }</p>}
+        {latest ? preview(latest,true) : <p className="table-empty">{!latestPage?'Loading latest report…':latestPage.sync==='Not connected'?'Connect this account’s Revolution hourly report channel under Macro Accounts → Discord.':'Waiting for a Revolution hourly graph. Check the hourly report webhook for this account.' }</p>}
       </section>
       <section className="panel graph-history">
         <header>

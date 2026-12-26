@@ -108,3 +108,14 @@
   .bee-preview small {font-size:11px}
 }
 .bee-grid button:nth-child(35),.bee-grid button:nth-child(41) {grid-column:1}
+
+.profile-tools .report-link {padding:0 9px}
+.app-modal:has(.report-settings){width:420px;max-height:85dvh;overflow-wrap:anywhere}
+.report-settings fieldset {display:grid;gap:15px;border:0;min-width:0;padding:0;margin:0}
+.report-settings label {display:block;font-size:14px;font-weight:500}
+.report-settings label span {color:var(--muted);font-weight:400}
+.report-settings input {display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--edge);border-radius:9px;padding:10px 12px;color:var(--ink);margin-top:6px;font-size:16px}
+.report-settings p,.report-settings small {font-size:13px;line-height:1.5}
+.report-settings [role=status]{display:block;margin-top:12px;color:var(--ink)}
+.report-settings footer {flex-wrap:wrap;font-size:14px}
+@media(max-width:420px){.view-macro-accounts .profile-tools{flex-wrap:wrap}.profile-tools .profile-analytics {padding:0 6px;white-space:nowrap}.profile-tools .report-link svg{display:none}}

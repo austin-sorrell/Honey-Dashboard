@@ -8,8 +8,7 @@ import re
 import time
 import uuid
 from datetime import datetime
-from pathlib import Path
-from functools import lru_cache
+from report_settings import load
 from urllib.parse import urlsplit
 
 import httpx
@@ -75,49 +74,14 @@ def parse(embeds):
     return report
 
 
-@lru_cache(maxsize=1)
 def private_main():
-    """Read only this Windows user's protected report configuration on startup."""
-    if os.name != "nt" or not os.getenv("LOCALAPPDATA"):
-        return {}
-    import ctypes
-    from ctypes import wintypes
-
-    class Blob(ctypes.Structure):
-        _fields_ = [("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
-
-    path = Path(os.environ["LOCALAPPDATA"]) / "Dashboard" / "main-reports.dpapi"
-    try:
-        raw = path.read_bytes()
-        buf = ctypes.create_string_buffer(raw)
-        source = Blob(len(raw), ctypes.addressof(buf))
-        plain = Blob()
-        if not ctypes.windll.crypt32.CryptUnprotectData(
-            ctypes.byref(source), None, None, None, None, 1, ctypes.byref(plain)
-        ):
-            return {}
-        try:
-            data = json.loads(ctypes.string_at(plain.data, plain.size))
-        finally:
-            ctypes.memset(plain.data, 0, plain.size)
-            ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(plain.data))
-        if not isinstance(data, dict) or not all(
-            isinstance(data.get(k), str) and data[k]
-            for k in ("token", "channel", "bot", "guild")
-        ):
-            return {}
-        if all(
-            re.fullmatch(r"[0-9]{15,22}", data[k]) for k in ("channel", "bot", "guild")
-        ):
-            return data
-    except (OSError, ValueError):
-        pass
-    return {}
+    return load("Main")
 
 
 def setting(slot, key, env):
-    if slot == "Main" and private_main():
-        return private_main()[key]
+    config = private_main() if slot == "Main" else load(slot)
+    if config:
+        return config.get(key, "")
     return os.getenv(env, "").strip()
 
 
@@ -193,7 +157,7 @@ async def get_chart(client, message):
             return uuid.uuid4().hex + "." + ext, data
 
 
-async def ingest(db, client, root, slot, msg):
+async def ingest(db, client, root, slot, msg, connection=None):
     expected = os.getenv("REVO_WEBHOOK_ID_" + slot.upper(), "")
     if msg.get("webhook_id"):
         if expected and expected != msg["webhook_id"]:
@@ -218,6 +182,9 @@ async def ingest(db, client, root, slot, msg):
     path = None
     try:
         await db.execute("BEGIN IMMEDIATE")
+        if connection is not None and load(slot) != connection:
+            await db.rollback()
+            return
         if not await db.execute_fetchall(
             "SELECT 1 FROM accounts WHERE active=1 AND id=?", (slot,)
         ):
@@ -248,6 +215,7 @@ async def ingest(db, client, root, slot, msg):
 
 
 async def sync(db, client, root, slot, channel, token):
+    original = load(slot)
     previous = await db.execute_fetchall(
         "SELECT cursor FROM rev_sync WHERE account=? AND channel=?", (slot, channel)
     )
@@ -266,7 +234,9 @@ async def sync(db, client, root, slot, channel, token):
             delay = max(2, float(res.json().get("retry_after", 60)))
         res.raise_for_status()
         for msg in sorted(res.json(), key=lambda m: int(m["id"])):
-            await ingest(db, client, root, slot, msg)
+            if load(slot) != original:
+                return 0
+            await ingest(db, client, root, slot, msg, original)
             cursor = msg["id"]
         status = "Connected"
     except httpx.HTTPStatusError as e:
@@ -274,6 +244,8 @@ async def sync(db, client, root, slot, channel, token):
     except Exception:
         await db.rollback()
         status = "Could not read reports"
+    if load(slot) != original:
+        return 0
     await db.execute(
         "INSERT OR REPLACE INTO rev_sync VALUES(?,?,?,?,?)",
         (slot, channel, cursor, status, int(time.time())),
@@ -282,14 +254,18 @@ async def sync(db, client, root, slot, channel, token):
     return delay
 
 
-async def watch(db_path, client, root):
-    channels = [channel_for(s) for s in ACCOUNTS]
-    if not any(token_for(slot) for slot in ACCOUNTS):
-        return
+async def watch(db_path, client, root, wake):
     while True:
+        wake.clear()
+        channels = [channel_for(s) for s in ACCOUNTS]
+        if not any(token_for(slot) for slot in ACCOUNTS):
+            await wake.wait()
+            continue
         db = await connect(db_path)
         try:
             for slot, ch in zip(ACCOUNTS, channels):
+                if wake.is_set():
+                    break
                 token = token_for(slot)
                 if (
                     not token
@@ -310,7 +286,10 @@ async def watch(db_path, client, root):
             logging.warning("Report sync unavailable. Retrying in one minute.")
         finally:
             await db.close()
-        await asyncio.sleep(60)
+        try:
+            await asyncio.wait_for(wake.wait(), 60)
+        except asyncio.TimeoutError:
+            pass
 
 
 async def sync_status(db, slot):

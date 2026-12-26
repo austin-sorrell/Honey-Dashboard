@@ -71,7 +71,8 @@ async def lifespan(app):
         app.state.client = client
         import asyncio
         from revo_reports import watch
-        task=asyncio.create_task(watch(DB,client,DATA))
+        app.state.report_wake = asyncio.Event()
+        task=asyncio.create_task(watch(DB,client,DATA,app.state.report_wake))
         try:
             yield
         finally:
