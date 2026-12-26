@@ -27,7 +27,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
 
     router = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
     from command_catalog import install_catalog
-    install_catalog(router)
+    install_catalog(router, db_path)
 
     async def edit_db():
         db = await connect(db_path)
@@ -109,7 +109,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         if not result.rowcount:
             raise HTTPException(404, "Account no longer exists")
         files = await rows(db, "SELECT filename FROM images WHERE account=?", (slot,))
-        for table in ("honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
+        for table in ("local_commands", "honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
             await db.execute(f"DELETE FROM {table} WHERE account=?", (slot,))
         await db.commit()
         for file in files:

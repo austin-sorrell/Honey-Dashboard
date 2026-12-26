@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from storage import connect, rows
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS local_commands(account TEXT PRIMARY KEY,id TEXT UNIQUE,action TEXT,created REAL,state TEXT,error TEXT);
 CREATE TABLE IF NOT EXISTS live_samples(account TEXT,ts INTEGER,key TEXT,value REAL,phase TEXT,PRIMARY KEY(account,ts,key));
 CREATE TABLE IF NOT EXISTS captures (
  id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, requested INTEGER NOT NULL,

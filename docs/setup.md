@@ -59,12 +59,23 @@ Use the raw token without a Bot prefix. Optionally set REVO_WEBHOOK_ID_MAIN or t
 
 ## Commands
 
-The top cards cover the common Revolution bot commands. Search by command name or hotkey. Copy a command, open the intended bot channel, then select and submit it in Discord. Dashboard never sends a bot command or presses a key. An RDP desktop’s local hotkeys apply to the active Revolution account on that desktop.
+Choose the account at the top of Commands. Take screenshot captures Roblox on that Windows desktop. Session status, planters, buffs, events and runs read the selected account’s saved telemetry. Hourly report opens its latest saved Revolution graph. None of these buttons sends messages or requires a bot token. If there are no readings yet, the result explains what is missing.
 
-For a live slash-command list, use Revolution’s Bot mode with slash commands enabled. In the host’s private backend/.env, set REVO_COMMAND_TOKEN to the token of the bot registered by Revolution, REVO_SERVER_ID to the Discord server ID, and REVO_COMMAND_CHANNEL_MAIN or the corresponding alt setting to the bot channel ID. Separate bots can use REVO_COMMAND_TOKEN_MAIN, REVO_COMMAND_TOKEN_ALT1 and equivalent overrides. Restart Dashboard. Keep this file accessible only to trusted users. Never paste tokens in the browser or a chat.
+For local shortcuts, record the following combinations once in Revolution on each desktop that needs them. These are Dashboard assignments. Check for collisions with existing shortcuts first.
 
-The catalog reads global and server-specific commands, subcommands, options and choices. Definitions are cached for five minutes. If the bot is unavailable the page shows a guide. Prefix mode uses the default ! prefix. Check the bot’s help for custom prefixes and commands specific to that mode.
+| Revolution action | Keys |
+| --- | --- |
+| Open Field Picker | Ctrl + Shift + 1 |
+| Close Field Picker | Ctrl + Shift + 2 |
+| Move Alt 1 | Ctrl + Shift + 3 |
+| Move Alt 2 | Ctrl + Shift + 4 |
+| Move Alt 3 | Ctrl + Shift + 5 |
+| Execute Pattern | Ctrl + Shift + 6 |
 
-[Revolution Discord guide](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/) · [Windows hotkeys](https://revolutionmacro.com/docs/settings/hotkeys/) · [RBC hotkeys](https://revolutionmacro.com/docs/tools/rbc-alt-gather/) · [Planter additions](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix2)
+The first five are under [Tools → RBC Gather → Hotkeys](https://revolutionmacro.com/docs/tools/rbc-alt-gather/). Queue a field before moving a Fuzzy Alt. Execute Pattern is optional and requires [Developer Mode → Settings → Macro → Hotkeys](https://revolutionmacro.com/docs/settings/hotkeys/). These controls do not change normal gathering patterns.
+
+In Commands, expand **Set up this desktop** and enable shortcuts for that account and browser. Run start.bat on that desktop. Use localhost on the host or set DASHBOARD_PASSWORD in backend/.env and restart for access from another device. Leave Revolution or Roblox in front. If Dashboard is in front, the worker tries to focus a single visible Revolution window. Locked desktops or Windows focus restrictions may block input. Sent means Windows accepted the shortcut. Check Revolution for completion. Unclaimed requests expire after seven seconds.
+
+[Hold, Harvest and Smoke](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix2) are documented as bot commands and have no documented local binding. They are unavailable here.
 
 The Ladybug and Polar Bear icons use the supplied artwork. The Honey Token icon comes from the Bee Swarm Simulator Wiki. Game artwork belongs to Onett and its creators.

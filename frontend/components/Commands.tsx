@@ -1,280 +1,307 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
-  Play,
-  Pause,
-  Square,
   Camera,
   ChartColumn,
-  BookOpen,
-  Copy,
-  Check,
-  Search,
-  ArrowUpRight,
-  Keyboard,
   Flower2,
+  Activity,
+  Clock3,
+  Leaf,
+  Map,
+  MapPinOff,
+  Navigation,
+  Route,
   Terminal,
+  ChevronRight,
+  ScrollText,
 } from 'lucide-react'
-import { Scope } from './model'
+import { Account, Scope, Data, Report, compact, duration, stamp } from './model'
+import { ImageViewer } from './ImageViewer'
 
-type Arg = {
-  name: string
-  required: boolean
-  description: string
-  choices: string[]
-}
-type Command = { name: string; description: string; args?: Arg[] }
-type Catalog = { commands: Command[]; channel: string | null; status: string }
-const primary = [
-  ['start', 'Start or resume the active account.', 'F1'],
-  ['pause', 'Pause the current task.', 'F2'],
-  ['stop', 'End the current macro session.', 'F3'],
-  ['screenshot', 'Request a screenshot from Revolution.'],
-  ['report', 'Request a macro report.'],
-  ['help', 'List commands supported by this bot.'],
-]
-const symbols = [Play, Pause, Square, Camera, ChartColumn, BookOpen]
 const tools = [
-  'Move Alt 1',
-  'Move Alt 2',
-  'Move Alt 3',
-  'Open Field Picker',
-  'Close Field Picker',
-  'Execute Pattern',
-]
-const planter = ['Status image', 'Hold', 'Harvest', 'Smoke', 'Screenshot']
-const docs = 'https://revolutionmacro.com/docs/'
+  ['shot', 'Take screenshot', 'Capture Roblox now', Camera],
+  ['status', 'Session status', 'Task, uptime and honey', Activity],
+  ['planters', 'Planter status', 'Fields, nectar and harvest times', Flower2],
+  ['report', 'Hourly report', 'View the latest saved graph', ChartColumn],
+  ['effects', 'Buffs & nectar', 'Last recorded values', Leaf],
+  ['history', 'Planter history', 'Planting and harvest log', Clock3],
+  ['runs', 'Gathering runs', 'Recent fields and gains', Route],
+  ['logs', 'Recent events', 'Latest macro messages', ScrollText],
+] as const
+const keys = [
+  ['picker-open', 'Open field picker', Map],
+  ['picker-close', 'Close field picker', MapPinOff],
+  ['move-1', 'Move Alt 1', Navigation],
+  ['move-2', 'Move Alt 2', Navigation],
+  ['move-3', 'Move Alt 3', Navigation],
+  ['pattern', 'Execute pattern', Terminal],
+] as const
+type Row = [string, string]
+type ImageInfo = Pick<Report, 'account' | 'original' | 'url' | 'ts' | 'kind'>
 export default function Commands({ scope }: { scope: Scope }) {
-  const [catalog, set] = useState<Catalog>({
-    commands: [],
-    channel: null,
-    status: scope === 'all' ? 'Guide' : 'Connecting…',
-  })
-  const [query, search] = useState(''),
-    [prefix, change] = useState('/'),
-    [copied, mark] = useState(''),
-    [fallback, manual] = useState('')
-  useEffect(() => {
-    if (scope === 'all') return
-    const controller = new AbortController()
-    fetch('/api/commands/' + scope, {
-      signal: controller.signal,
-      cache: 'no-store',
-    })
-      .then((r) => {
-        if (!r.ok) throw Error()
-        return r.json()
-      })
-      .then((v) => {
-        if (!controller.signal.aborted) set(v)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          set((c) => ({ ...c, status: 'Bot unavailable' }))
-      })
-    return () => controller.abort()
-  }, [scope])
-  useEffect(() => {
-    if (!copied) return
-    const id = setTimeout(() => mark(''), 1500)
-    return () => clearTimeout(id)
-  }, [copied])
-  async function copy(name: string) {
-    manual('')
-    try {
-      await navigator.clipboard.writeText(name)
-      mark(name)
-    } catch {
-      manual(name)
-    }
-  }
-  const q = query.trim().toLowerCase().replace(/^[/!]/, '')
-  const match = (...v: string[]) => v.join(' ').toLowerCase().includes(q)
-  const linked = catalog.commands.length > 0
-  const list = linked
-    ? catalog.commands
-    : primary.map(([name, description]) => ({ name, description }))
-  const rows = list
-    .filter((c) =>
-      match(
-        c.name,
-        c.description,
-        primary.find((p) => p[0] === c.name)?.[2] || '',
-      ),
-    )
-    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
-  function rank(name: string) {
-    const i = primary.findIndex((p) => p[0] === name)
-    return i < 0 ? 100 : i
-  }
-  const extra = tools.filter((t) =>
-    match(t, 'hotkeys', t === 'Execute Pattern' ? 'Developer' : 'RBC Gather'),
+  return scope === 'all' ? (
+    <p>Select an account to run commands.</p>
+  ) : (
+    <Panel slot={scope} />
   )
-  const plans = planter.filter((t) => match(t, 'planter'))
-  function tile(c: Command) {
-    const i = rank(c.name),
-      Icon = symbols[i] ?? Terminal,
-      code = prefix + c.name
-    return (
-      <article className="panel cmd-tile" key={code}>
-        <header>
-          <Icon size={18} />
-          <code>{code}</code>
-          {primary[i]?.[2] && (
-            <kbd title="Default Windows hotkey">{primary[i][2]}</kbd>
-          )}
-        </header>
-        <p>{c.description}</p>
-        {!!c.args?.length && (
-          <details>
-            <summary>Options ({c.args.length})</summary>
-            {c.args.map((a) => (
-              <p key={a.name}>
-                <b>
-                  {a.name}
-                  {a.required ? ' · required' : ''}
-                </b>{' '}
-                {a.description} {a.choices.join(' · ')}
-              </p>
-            ))}
-          </details>
-        )}
-        <button onClick={() => copy(code)} aria-label={'Copy ' + code}>
-          {copied === code ? (
-            <>
-              <Check size={15} />
-              Copied
-            </>
-          ) : (
-            <>
-              <Copy size={15} />
-              Copy command
-            </>
-          )}
-        </button>
-      </article>
-    )
+}
+function Panel({ slot }: { slot: Account }) {
+  const [busy, setBusy] = useState(''),
+    [message, say] = useState(''),
+    [error, fail] = useState(false)
+  const [rows, show] = useState<Row[]>([]),
+    [image, view] = useState<ImageInfo | null>(null)
+  const active = useRef<AbortController | null>(null)
+  const pref = 'dashboard.keys.' + slot
+  const [armed, arm] = useState(false)
+  useEffect(() => {
+    arm(localStorage.getItem(pref) === 'yes')
+    return () => active.current?.abort()
+  }, [pref])
+  async function read(path: string, method = 'GET') {
+    const res = await fetch('/api/' + path, {
+      method,
+      cache: 'no-store',
+      signal: active.current?.signal,
+      headers: { 'X-Dashboard-Command': '1' },
+    })
+    const value = await res.json()
+    if (!res.ok)
+      throw new Error(
+        typeof value.detail === 'string' ? value.detail : 'Request failed.',
+      )
+    return value
+  }
+  async function run(id: string, label: string, key?: number) {
+    if (busy) return
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(id)
+    fail(false)
+    show([])
+    say(label + '…')
+    try {
+      if (key) {
+        say(label + ' · Sending to ' + slot + '…')
+        await read('commands/' + slot + '/' + id, 'POST')
+        say(
+          label +
+            ' · Ctrl + Shift + ' +
+            key +
+            ' sent. Check Revolution for the result.',
+        )
+        return
+      }
+      if (id === 'shot') {
+        const path = 'live/' + slot
+        const request = await read(path, 'POST')
+        for (let n = 0; n < 46; n++) {
+          await new Promise((r) => setTimeout(r, 1000))
+          const result = await read(path)
+          if (result.latest?.id === request.id) {
+            view({
+              account: slot,
+              kind: 'Screenshot',
+              original: slot + '-screenshot.jpg',
+              url: '/api/' + path + '/' + request.id,
+              ts: result.latest.requested,
+            })
+            say('Saved to Screenshots')
+            return
+          }
+          if (
+            result.status?.id === request.id &&
+            result.status.state === 'failed'
+          )
+            throw new Error(result.status.error || 'Capture failed.')
+        }
+        throw new Error(
+          'Capture timed out. Check the selected Windows desktop.',
+        )
+      }
+      if (id === 'report') {
+        const latest: Report = (await read('reports?account=' + slot)).items[0]
+        if (!latest) throw new Error('No saved hourly report for this account.')
+        view(latest)
+        say('Latest hourly report · ' + stamp(latest.ts))
+        return
+      }
+      let result: Row[] = []
+      if (id === 'history' || id === 'runs') {
+        const data = await read('gathering/' + slot + '?period=24h')
+        if (id === 'history')
+          result = data.planters
+            .slice(0, 20)
+            .map((p: { text: string; ts: number }) => [p.text, stamp(p.ts)])
+        else
+          result = data.runs
+            .slice(0, 15)
+            .map((r: { field: string; start: number; gain: number | null }) => [
+              r.field + ' · ' + stamp(r.start),
+              compact(r.gain),
+            ])
+      } else {
+        const data: Data = await read(
+          'analytics?account=' +
+            slot +
+            '&range=24h' +
+            (id === 'status' ? '&brief=true' : ''),
+        )
+        const a = data.accounts.find((x) => x.id === slot)
+        if (id === 'status' && a)
+          result = [
+            ['Account', a.name],
+            ['State', a.health],
+            ['Last task', a.task || '—'],
+            ['Active time', duration(a.uptime)],
+            ['Session honey', compact(a.session)],
+            ['Honey / hour', compact(a.hph)],
+            ['Last update', stamp(a.last)],
+          ]
+        if (id === 'planters')
+          result = (data.incoming_planters || [])
+            .filter((p) => p.account === slot)
+            .map((p) => [
+              p.name + ' · ' + p.field,
+              p.nectar +
+                ' · ' +
+                (data.now - p.reported > 3900
+                  ? 'Outdated'
+                  : p.harvest > 0
+                    ? stamp(p.harvest)
+                    : 'Time unknown'),
+            ])
+        if (id === 'planters' && !result.length) {
+          const data = await read('gathering/' + slot + '?period=24h')
+          const report = data.reports.find(
+            (r: { planters?: Record<string, number> }) =>
+              Object.keys(r.planters || {}).length,
+          )
+          if (report) {
+            result.push(['Hourly reading', stamp(report.ts)])
+            for (const [name, value] of Object.entries(report.planters))
+              result.push([name, value + '%'])
+          } else
+            result = data.planters
+              .slice(0, 6)
+              .map((p: { text: string; ts: number }) => [p.text, stamp(p.ts)])
+        }
+        if (id === 'logs')
+          result = data.events
+            .filter((e) => e.account === slot)
+            .slice(0, 20)
+            .map((e) => [e.summary, stamp(e.ts)])
+        if (id === 'effects') {
+          const e = data.effects.find((x) => x.account === slot)
+          if (e)
+            result.push(
+              ['Hourly reading', stamp(e.end)],
+              ...Object.entries(e.buffs).map(([k, v]): Row => [k, v + '×']),
+            )
+          for (const [k, v] of Object.entries(data.nectars))
+            if (v != null) result.push([k, v + '%'])
+        }
+      }
+      show(result)
+      say(
+        result.length
+          ? label
+          : 'No recorded data for ' + label.toLowerCase() + '.',
+      )
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        fail(true)
+        say(e instanceof Error ? e.message : 'Could not reach Dashboard.')
+      }
+    } finally {
+      setBusy('')
+    }
   }
   return (
     <div className="cmd">
-      <div className="cmd-tools">
-        <label>
-          <Search size={17} />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            placeholder="Search commands or hotkeys"
-            aria-label="Search commands"
-          />
-        </label>
-        <select
-          aria-label="Command format"
-          value={prefix}
-          onChange={(e) => change(e.target.value)}
-        >
-          <option value="/">Slash /</option>
-          <option value="!">Prefix !</option>
-        </select>
-        <a
-          href={catalog.channel || 'https://discord.com/channels/@me'}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {catalog.channel ? 'Open bot channel' : 'Open Discord'}{' '}
-          <ArrowUpRight size={16} />
-        </a>
+      <div className="cmd-grid">
+        {tools.map(([id, title, detail, Icon]) => (
+          <button
+            className="cmd-action"
+            key={id}
+            disabled={!!busy}
+            onClick={() => run(id, title)}
+          >
+            <Icon size={21} />
+            <span>
+              {title}
+              <small>{busy === id ? 'Working…' : detail}</small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
       </div>
-      <div className="cmd-head">
-        <h2>{linked ? 'Bot commands' : 'Quick commands'}</h2>
-        <small>
-          {catalog.status}
-          {linked ? ' · ' + list.length : ''}
-        </small>
+      <div className="cmd-result" role="status" data-error={error}>
+        {message || 'Choose a command for the selected account.'}
       </div>
-      <p>
-        Copy a command and submit it in the Revolution bot channel.{' '}
-        {prefix === '/'
-          ? 'Select the matching slash command in Discord.'
-          : 'Use this format only if the bot uses the default ! prefix.'}
-      </p>
-      {fallback && (
-        <input
-          className="cmd-manual"
-          readOnly
-          aria-label="Select and copy manually"
-          value={fallback}
-          onFocus={(e) => e.target.select()}
-          autoFocus
-        />
-      )}
-      {rows.length > 0 && <div className="cmd-grid">{rows.map(tile)}</div>}
-      {!linked && plans.length > 0 && (
-        <section className="panel cmd-block">
-          <h2>
-            <Flower2 size={18} />
-            Planters
-          </h2>
-          <p>
-            Run {prefix}help for the exact commands supported by your version.
-          </p>
-          <div>
-            {plans.map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-          </div>
-        </section>
-      )}
-      {extra.length > 0 && (
-        <section className="panel cmd-block">
-          <h2>
-            <Keyboard size={18} />
-            Local hotkeys
-          </h2>
-          <p>
-            F1–F3 are defaults. Check Settings → Macro → Hotkeys for your
-            bindings.
-          </p>
-          {extra.map((t) => (
-            <div className="cmd-key" key={t}>
-              <b>{t}</b>
-              <small>
-                {t === 'Execute Pattern'
-                  ? 'Developer Mode · Macro → Hotkeys'
-                  : 'Tools → RBC Gather → Hotkeys'}
-              </small>
+      {rows.length > 0 && (
+        <dl className="cmd-output">
+          {rows.map(([k, v], i) => (
+            <div key={i}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
             </div>
           ))}
-        </section>
+        </dl>
       )}
-      {!rows.length && !extra.length && (linked || !plans.length) && (
+      <section className="cmd-shortcuts">
+        <h2>Revolution shortcuts</h2>
+        <details open={!armed}>
+          <summary>Set up this desktop</summary>
+          <p>
+            In Revolution, open Tools → RBC Gather → Hotkeys. Record the
+            combinations below for the actions you use. Move Alt uses the field
+            queued in the picker. Execute Pattern is under Settings → Macro →
+            Hotkeys in Developer Mode.
+          </p>
+          <p>
+            Keep Roblox or Revolution in front on that Windows desktop. Only use
+            buttons you have bound. Windows can confirm delivery, but Revolution
+            does not report completion.
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={armed}
+              onChange={(e) => {
+                localStorage.setItem(pref, e.target.checked ? 'yes' : 'no')
+                arm(e.target.checked)
+              }}
+            />{' '}
+            Enable shortcuts for this account on this browser
+          </label>
+        </details>
+        <div className="cmd-grid">
+          {keys.map(([id, title, Icon], i) => (
+            <button
+              key={id}
+              className="cmd-action"
+              disabled={!armed || !!busy}
+              onClick={() => run(id, title, i + 1)}
+            >
+              <Icon size={20} />
+              <span>
+                {title}
+                <small>
+                  {busy === id ? 'Sending…' : 'Ctrl + Shift + ' + (i + 1)}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
         <p>
-          No matching commands.{' '}
-          <button onClick={() => search('')}>Clear search</button>
+          Planter Hold, Harvest and Smoke have no documented local shortcut.
+          Dashboard can show planter readings and history.
         </p>
+      </section>
+      {image && (
+        <ImageViewer image={image} images={[image]} close={() => view(null)} />
       )}
-      <details className="panel cmd-block">
-        <summary>Connect your Revolution bot</summary>
-        <p>
-          In Revolution, choose Status → Webhook → Bot. Enable Slash Commands
-          and restrict access to your Discord user ID. For the complete
-          registered list, set REVO_COMMAND_TOKEN, REVO_SERVER_ID and
-          REVO_COMMAND_CHANNEL_{scope === 'all' ? 'MAIN' : scope.toUpperCase()}{' '}
-          in the host’s private backend/.env and restart Dashboard. Keep the
-          token private. Dashboard only reads command definitions.
-        </p>
-        <a
-          target="_blank"
-          rel="noreferrer"
-          href={docs + 'settings/discord-webhook-and-bot/'}
-        >
-          Bot setup ↗
-        </a>{' '}
-        ·{' '}
-        <a target="_blank" rel="noreferrer" href={docs + 'settings/hotkeys/'}>
-          Hotkeys ↗
-        </a>
-      </details>
     </div>
   )
 }

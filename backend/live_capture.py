@@ -101,6 +101,7 @@ def main():
         return
     db = sqlite3.connect(path, timeout=15)
     from revolution import Reader
+    from command_catalog import process_command
 
     folder_key = hashlib.sha256(
         str(args.folder.resolve()).casefold().encode()
@@ -153,6 +154,7 @@ def main():
                     (slot,),
                 )
             time.sleep(3)
+        process_command(db, slot, present)
         if now >= next_status:
             next_status = now + 2
             try:
