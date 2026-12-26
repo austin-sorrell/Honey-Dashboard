@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 5",
+    "Simplified My Analytics, removed Fleet Activity and updated the present countdown."
+  ],
+  [
     "1.7 Test 4",
     "Commands now runs local actions and Revolution shortcuts on the selected desktop."
   ],

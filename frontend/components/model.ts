@@ -8,7 +8,6 @@ export type View =
   | 'Commands'
   | 'Releases'
   | 'My Analytics'
-  | 'Fleet Activity'
   | 'Graphs'
   | 'Live'
   | 'Screenshots'
@@ -109,7 +108,7 @@ export const navGroups: { name: string; items: View[] }[] = [
   { name: 'Dashboard', items: ['Overview', 'Macro Accounts', 'Commands', 'Hardware', 'Releases'] },
   {
     name: 'Analytics',
-    items: ['My Analytics', 'Fleet Activity', 'Live', 'Screenshots', 'Graphs', 'Event Logs'],
+    items: ['My Analytics', 'Live', 'Screenshots', 'Graphs', 'Event Logs'],
   },
   { name: 'Miscellaneous', items: ['Linked Accounts', 'Resources'] },
 ]

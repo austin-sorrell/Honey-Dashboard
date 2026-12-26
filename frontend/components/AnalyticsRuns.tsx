@@ -9,7 +9,6 @@ import {
   Ticket,
   Hexagon,
   CircleFadingPlus,
-  Clock3,
   Route,
   TriangleAlert,
   Check,
@@ -58,18 +57,6 @@ const elapsed = (n: number) =>
   [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
     .map((v) => String(v).padStart(2, '0'))
     .join(':')
-function Summary({ values }: { values: [string, string][] }) {
-  return (
-    <div className="gr-stats">
-      {values.map(([label, value]) => (
-        <div key={label}>
-          <small>{label}</small>
-          <b>{value}</b>
-        </div>
-      ))}
-    </div>
-  )
-}
 function Timeline({ events }: { events: Event[] }) {
   return (
     <ol className="gr-events">
@@ -162,60 +149,6 @@ function RunDetail({
     </div>
   )
 }
-function ActivityGrid({ runs }: { runs: Run[] }) {
-  const days = new Map<string, number[]>()
-  for (const r of runs) {
-    const day = dateText(r.start)
-    const buckets = days.get(day) ?? Array<number>(24).fill(0)
-    buckets[new Date((r.start - 18000) * 1000).getUTCHours()]++
-    days.set(day, buckets)
-  }
-  const [message, inspect] = useState('')
-  const max = Math.max(1, ...Array.from(days.values()).flat())
-  if (!days.size) return null
-  return (
-    <section className="panel">
-      <h2>Starts by hour</h2>
-      <small>Each cell counts gathers that began in that hour, EST.</small>
-      <div className="gr-grid">
-        <div>
-          <span />
-          {Array.from({ length: 24 }, (_, h) => (
-            <small key={h}>{h % 6 === 0 ? h : ''}</small>
-          ))}
-        </div>
-        {Array.from(days.entries()).map(([day, counts]) => (
-          <div key={day}>
-            <small>{day}</small>
-            {counts.map((n, h) => {
-              const text =
-                day +
-                ' · ' +
-                String(h).padStart(2, '0') +
-                ':00 · ' +
-                n +
-                ' starts'
-              return (
-                <button
-                  key={h}
-                  aria-label={text}
-                  title={text}
-                  style={{ opacity: n ? 0.25 + (0.75 * n) / max : 0.07 }}
-                  onFocus={() => inspect(text)}
-                  onMouseEnter={() => inspect(text)}
-                  onClick={() => inspect(text)}
-                />
-              )
-            })}
-          </div>
-        ))}
-      </div>
-      <small aria-live="polite">
-        {message || 'Select an hour for its count.'}
-      </small>
-    </section>
-  )
-}
 function Runs({ d, reload }: { d: Result; reload: () => void }) {
   const [filter, setFilter] = useState('All runs'),
     [field, choose] = useState('All fields'),
@@ -230,184 +163,94 @@ function Runs({ d, reload }: { d: Result; reload: () => void }) {
             ? r.purpose === filter
             : r.profile === filter)),
   )
-  const compare = new Map<
-    string,
-    { count: number; gain: number; seconds: number }
-  >()
-  for (const r of runs) {
-    if (
-      r.open ||
-      !r.converted ||
-      r.gain == null ||
-      r.active < 60 ||
-      r.flags.length
-    )
-      continue
-    const k = r.profile + ' · ' + r.field + ' · ' + r.purpose
-    const v = compare.get(k) ?? { count: 0, gain: 0, seconds: 0 }
-    v.count++
-    v.gain += r.gain
-    v.seconds += r.active
-    compare.set(k, v)
-  }
-  const total = [...compare.values()].reduce(
-    (a, v) => ({ gain: a.gain + v.gain, seconds: a.seconds + v.seconds }),
-    { gain: 0, seconds: 0 },
-  )
   return (
-    <>
-      <section className="panel">
-        <div className="gr-head">
-          <h2>Gathering cycles</h2>
-          <div className="gr-row">
-            <select
-              aria-label="Filter runs"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              {Array.from(
-                new Set([
-                  'All runs',
-                  'Review',
-                  'Polar Bear',
-                  ...d.runs.map((r) => r.profile),
-                  filter,
-                ]),
-              ).map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter fields"
-              value={field}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {Array.from(
-                new Set(['All fields', ...d.runs.map((r) => r.field), field]),
-              ).map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <Summary
-          values={[
-            ['Runs', String(runs.length)],
-            ['Time in field', elapsed(runs.reduce((n, r) => n + r.gather, 0))],
-            [
-              'Cycle honey / hr',
-              compact(
-                total.seconds ? (total.gain * 3600) / total.seconds : null,
-              ),
-            ],
-            ['To review', String(runs.filter((r) => r.flags.length).length)],
-          ]}
-        />
-        <small>
-          Kettle is the default for unmarked honey runs. Recognized Polar Bear
-          runs stay unclassified unless the log identifies a profile or you
-          assign one.
-        </small>
-      </section>
-      <div className="gr-columns">
-        <section className="panel">
-          <h2>
-            <Route size={17} />
-            Run history
-          </h2>
-          {!runs.length && (
-            <p>
-              {d.runs.length
-                ? 'No runs match these filters.'
-                : 'Waiting for a Gathering entry from Revolution. Start a normal gather to see it here.'}
-            </p>
-          )}
-          {runs.slice(0, limit).map((r) => (
-            <details className="gr-run" key={r.id}>
-              <summary>
-                <div>
-                  <b>
-                    <GameLabel text={r.field} />
-                  </b>
-                  <small>
-                    {r.live ? 'Live · ' : ''}
-                    {r.ownerName} · {dateText(r.start)} · {clock(r.start)} ·{' '}
-                    {r.profile}
-                    {r.origin === 'Default' && r.profile === 'Kettle'
-                      ? ' (default)'
-                      : ''}
-                    {r.purpose === 'Polar Bear' ? ' · Polar Bear' : ''}
-                  </small>
-                  {!!r.flags.length && (
-                    <span className="gr-alert">
-                      <TriangleAlert size={13} />
-                      {r.flags.join(' · ')}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <b>{compact(r.gain)}</b>
-                  <small>{elapsed(r.gather)} in field</small>
-                </div>
-                <ChevronDown size={16} />
-              </summary>
-              <RunDetail account={r.owner} run={r} reload={reload} />
-            </details>
-          ))}
-          {runs.length > limit && (
-            <button className="subtle-btn" onClick={() => more(limit + 20)}>
-              Show older runs
-            </button>
-          )}
-          {d.limited && (
-            <small>
-              Recent history is limited to 300 cycles and 20,000 events.
-            </small>
-          )}
-        </section>
-        <div className="gr-stack">
-          <section className="panel">
-            <h2>
-              <Clock3 size={17} />
-              Profile comparison
-            </h2>
-            {Array.from(compare.entries())
-              .sort(
-                (a, b) => b[1].gain / b[1].seconds - a[1].gain / a[1].seconds,
-              )
-              .map(([key, v]) => (
-                <div key={key} className="gr-line">
-                  <div>
-                    {key}
-                    <small>
-                      {v.count} cycles · {compact(v.gain)} honey
-                    </small>
-                  </div>
-                  <b>{compact((v.gain * 3600) / v.seconds)}/hr</b>
-                </div>
-              ))}
-            <p>
-              Rates use active time and observed honey from gathering through
-              conversion. Only closed cycles with recent honey readings at both
-              ends, a conversion, at least one active minute and no warnings
-              qualify.
-            </p>
-          </section>
-          <ActivityGrid key={field + filter} runs={runs} />
-          <section className="panel">
-            <h2>Field checks</h2>
-            <p>
-              Review shows unexpected destinations, explicit drift messages,
-              resets, stalls and disconnects. A routine field exit is normal.
-            </p>
-            <small>
-              Position data is required to verify a boundary crossing. Kettle
-              logs alone cannot establish it.
-            </small>
-          </section>
+    <section className="panel">
+      <div className="gr-head">
+        <h2>
+          <Route size={17} />
+          Run history
+        </h2>
+        <div className="gr-row">
+          <select
+            aria-label="Filter runs"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            {Array.from(
+              new Set([
+                'All runs',
+                'Review',
+                'Polar Bear',
+                ...d.runs.map((r) => r.profile),
+                filter,
+              ]),
+            ).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter fields"
+            value={field}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {Array.from(
+              new Set(['All fields', ...d.runs.map((r) => r.field), field]),
+            ).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
         </div>
       </div>
-    </>
+      {!runs.length && (
+        <p>
+          {d.runs.length
+            ? 'No runs match these filters.'
+            : 'Waiting for a Gathering entry from Revolution. Start a normal gather to see it here.'}
+        </p>
+      )}
+      {runs.slice(0, limit).map((r) => (
+        <details className="gr-run" key={r.id}>
+          <summary>
+            <div>
+              <b>
+                <GameLabel text={r.field} />
+              </b>
+              <small>
+                {r.live ? 'Live · ' : ''}
+                {r.ownerName} · {dateText(r.start)} · {clock(r.start)} ·{' '}
+                {r.profile}
+                {r.origin === 'Default' && r.profile === 'Kettle'
+                  ? ' (default)'
+                  : ''}
+                {r.purpose === 'Polar Bear' ? ' · Polar Bear' : ''}
+              </small>
+              {!!r.flags.length && (
+                <span className="gr-alert">
+                  <TriangleAlert size={13} />
+                  {r.flags.join(' · ')}
+                </span>
+              )}
+            </div>
+            <div>
+              <b>{compact(r.gain)}</b>
+              <small>{elapsed(r.gather)} in field</small>
+            </div>
+            <ChevronDown size={16} />
+          </summary>
+          <RunDetail account={r.owner} run={r} reload={reload} />
+        </details>
+      ))}
+      {runs.length > limit && (
+        <button className="subtle-btn" onClick={() => more(limit + 20)}>
+          Show older runs
+        </button>
+      )}
+      {d.limited && (
+        <small>
+          Recent history is limited to 300 cycles and 20,000 events.
+        </small>
+      )}
+    </section>
   )
 }
 const icons: Record<string, typeof FlaskConical> = {
@@ -461,7 +304,21 @@ function Breakdown({ activity: a }: { activity: Result['activity'] }) {
           <details className="panel break-card" key={key} open={count > 0}>
             <summary>
               <ChevronDown size={16} />
-              <img width={26} height={26} style={{objectFit:'contain'}} alt="" src={'/items/'+({bugs:'ladybug',quests:'polar-bear',tokens:'honey-token'}[key])+'.webp'}/>
+              <img
+                width={26}
+                height={26}
+                style={{ objectFit: 'contain' }}
+                alt=""
+                src={
+                  '/items/' +
+                  {
+                    bugs: 'ladybug',
+                    quests: 'polar-bear',
+                    tokens: 'honey-token',
+                  }[key] +
+                  '.webp'
+                }
+              />
               <span>
                 <small>{key === 'bugs' ? 'Kills' : key}</small>
                 <strong>{count.toLocaleString()}</strong>

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   SquareTerminal,
   Cpu,
-  Activity,
   ArrowRight,
   ChartNoAxesColumnIncreasing,
   Check,
@@ -28,7 +27,6 @@ import { PhoneDock, selectionTick } from '../components/PhoneDock'
 import { RangePicker } from '../components/Charts'
 import {
   EventLog,
-  Events,
   Gallery,
   MacroAccounts,
 } from '../components/Details'
@@ -77,7 +75,6 @@ const icons = {
   Overview: LayoutDashboard,
   'Macro Accounts': UsersRound,
   'My Analytics': ChartNoAxesColumnIncreasing,
-  'Fleet Activity': Activity,
   Graphs: Images,
   Live: Radio,
   Screenshots: Camera,
@@ -86,7 +83,7 @@ const icons = {
   Resources: Link2,
 }
 const morePages: View[] = [
-  'Commands', 'Screenshots', 'Macro Accounts', 'Fleet Activity', 'Event Logs', 'Hardware',
+  'Commands', 'Screenshots', 'Macro Accounts', 'Event Logs', 'Hardware',
   'Linked Accounts', 'Releases', 'Resources',
 ]
 function Brand() {
@@ -383,7 +380,7 @@ export default function Dashboard() {
     document.addEventListener('visibilitychange',refresh)
     return () => {clearInterval(id);document.removeEventListener('visibilitychange',refresh)}
   }, [])
-  const brief = !['Overview','My Analytics','Fleet Activity'].includes(view)
+  const brief = !['Overview','My Analytics'].includes(view)
   const requestKey = brief ? 'directory' : scope + '/' + period
   useEffect(() => {
     if (locked) return
@@ -509,7 +506,7 @@ export default function Dashboard() {
       webkit?: { messageHandlers?: { accounts?: { postMessage: (message: unknown) => void } } }
     }).webkit?.messageHandlers?.accounts
     if (!bridge) return
-    const supportsAll = ['My Analytics', 'Fleet Activity', 'Event Logs'].includes(view)
+    const supportsAll = ['My Analytics', 'Event Logs'].includes(view)
     const slots: { id: Scope; name: string }[] = []
     if (!locked && data?.accounts.length && (supportsAll || ['Overview', 'Commands', 'Live', 'Screenshots', 'Graphs'].includes(view))) {
       if (supportsAll) slots.push({id: 'all', name: 'All'})
@@ -740,7 +737,6 @@ export default function Dashboard() {
               )}
               {[
                 'My Analytics',
-                'Fleet Activity',
                 'Graphs',
                 'Live',
                 'Screenshots',
@@ -805,37 +801,6 @@ export default function Dashboard() {
                 )}
 
                 {view === 'Releases' && <Releases />}
-                {view === 'Fleet Activity' && (
-                  <>
-                    <div className="fleet-tiles">
-                      {fresh.accounts
-                        .filter((a) => scope === 'all' || scope === a.id)
-                        .map((a) => (
-                          <section key={a.id} className="panel fleet-tile">
-                            <span className="health">
-                              <i
-                                className={
-                                  'status-dot ' + a.health.toLowerCase()
-                                }
-                              />
-                              {a.health}
-                            </span>
-                            <h2>{accountName(a.id)}</h2>
-                            <p>{a.task || 'Awaiting telemetry'}</p>
-                          </section>
-                        ))}
-                    </div>
-                    <Events
-                      events={fresh.events.map(event=>({...event,summary:event.summary.split(/\r?\n/).filter(
-                        line=>!/^\s*(?:Uptime|Current Honey|Session Honey|Honey\s*\/\s*Hour):\s*[+-]?\d/i.test(line)
-                      ).join('\n').trim()})).filter(event=>event.summary)}
-                      title="Activity feed"
-                      extra={
-                        <RangePicker period={period} onChange={setPeriod} />
-                      }
-                    />
-                  </>
-                )}
                 {view === 'Event Logs' && (
                   <>
                     <div className="view-toolbar">

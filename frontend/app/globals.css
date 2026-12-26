@@ -1005,22 +1005,6 @@ td pre {
   font-family: var(--mono);
   color: light-dark(#414243, #bdbdc4);
 }
-.fleet-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-}
-.fleet-tile {
-  padding: 16px;
-}
-.fleet-tile h2 {
-  margin: 11px 0 5px;
-}
-.fleet-tile p {
-  font-size: 12.5px;
-  color: light-dark(#595a5b, #a5a5ac);
-  line-height: 1.5;
-}
 .view-toolbar {
   font-size: 13.5px;
 }
@@ -1400,9 +1384,7 @@ td pre {
   .brand > span {
     font-size: 8.5px;
   }
-  .fleet-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
 }
 @media (max-width: 370px) {
   .canvas {
@@ -1976,7 +1958,7 @@ summary {
 .discord-avatar {object-fit:cover}
 .shell :is(input:not([type=file]),button:not(.profile-btn):not(.account-link),.select-trigger,.subtle-btn,.search-field) {border-radius:7px}
 .account-actions button,.subtle-btn,.action-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;background-image:linear-gradient(to bottom,light-dark(#ffffff38,#ffffff09),transparent)}
-.view-fleet-activity :is(td,th,.numeric,.event-summary,.account-tag,.kind) {font-family:inherit;font-size:.875rem}
+
 .calendar-filter {position:relative;display:flex;align-items:center;gap:4px}
 .calendar-popup {position:absolute;z-index:9;top:calc(100% + 6px);right:0;padding:12px;border:1px solid var(--edge);background:var(--panel);border-radius:12px;width:265px;box-shadow:0 6px 18px #0003}
 .calendar-popup header,.calendar-grid {display:flex;align-items:center;justify-content:space-between}

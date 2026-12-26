@@ -55,7 +55,7 @@ REVO_CHANNEL_ALT3=
 
 Use the raw token without a Bot prefix. Optionally set REVO_WEBHOOK_ID_MAIN or the corresponding alt variable to the numeric ID of a single allowed webhook. A webhook ID is different from its URL and token. Channel IDs must be unique per slot.
 
-5. Start the dashboard host first. Check **Graphs** for the selected account’s sync status. Connected means Discord accepted the channel history request. The first read checks the latest 100 messages. The collector polls again every minute for newer messages. It imports webhook embeds titled Hourly Report. Image-only reports cannot supply precise buff numbers. Check the channel, message intent and webhook filter if imports remain empty. A 401 indicates a token issue and a 403 usually means missing channel access.
+5. Start the dashboard host first. Check **Graphs** for the selected account’s sync status. Connected means Discord accepted the channel history request. The first read checks the latest 100 messages. The collector polls again every minute for newer messages. It imports webhook embeds titled Hourly Report. For direct bot posts, configure REVO_REPORT_BOT_ID_MAIN or the corresponding alt variable with the author’s bot ID. A webhook filter restricts imports to that webhook. On Windows the main slot can also use a locally protected report connection in %LOCALAPPDATA%\Dashboard\main-reports.dpapi. Remove that file and restart to unlink it. Image-only reports cannot supply precise buff numbers. Check the channel, message intent and webhook filter if imports remain empty. A 401 indicates a token issue and a 403 usually means missing channel access.
 
 ## Commands
 

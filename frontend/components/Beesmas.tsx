@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Snow } from './Snow'
 import { useEffect, useRef, useState } from 'react'
 
-const christmas = Date.parse('2026-12-25T00:00:00-05:00')
+const deadline = Date.parse('2027-02-28T00:00:00-05:00')
 
 export function Beesmas() {
   const [open, setOpen] = useState(false)
@@ -23,7 +23,7 @@ export function Beesmas() {
     return () => clearInterval(timer)
   }, [open])
   const [snow, toggle] = useState(false)
-  const seconds = Math.max(0, Math.floor((christmas - now) / 1000))
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000))
   return (
     <div
       ref={box}
@@ -44,7 +44,7 @@ export function Beesmas() {
         title={snow ? 'Turn snow off' : 'Turn snow on'}
         onClick={() => {
           setNow(Date.now())
-          setOpen(!snow)
+          setOpen(!open)
           toggle(!snow)
         }}
       >
@@ -60,12 +60,9 @@ export function Beesmas() {
       {snow && createPortal(<Snow />, document.body)}
       {open && (
         <section className="notice-history beesmas-countdown">
-          <strong>Beesmas countdown</strong>
-          <small>December 25, 2026 at midnight EST</small>
-          <p>
-            {now >= christmas
-              ? 'Merry Christmas!'
-              : `${Math.floor(seconds / 86400)}d ${Math.floor(seconds / 3600) % 24}h ${Math.floor(seconds / 60) % 60}m ${seconds % 60}s`}
+          <strong>February 28, 2027</strong>
+          <p role="timer">
+            {`${Math.floor(seconds / 86400)}d ${Math.floor(seconds / 3600) % 24}h ${Math.floor(seconds / 60) % 60}m ${seconds % 60}s`}
           </p>
         </section>
       )}

@@ -272,3 +272,51 @@ class GatheringTests(unittest.TestCase):
         report = self.client.get("/api/gathering/Main").json()["reports"][0]
         self.assertEqual(report["earned"], 1210000000000)
         self.assertEqual(report["planters"]["Tacky"], 20)
+
+    def test_private_main_only(self):
+        private = dict(token="private", channel="123", bot="456", guild="789")
+        with (
+            patch.object(rr, "private_main", return_value=private),
+            patch.dict(
+                os.environ,
+                {
+                    "REVO_CHANNEL_ALT1": "222",
+                    "REVO_REPORT_TOKEN": "other",
+                    "REVO_WEBHOOK_ID_MAIN": "",
+                },
+            ),
+        ):
+            self.assertEqual(rr.channel_for("Main"), "123")
+            self.assertEqual(rr.token_for("Main"), "private")
+            self.assertEqual(rr.channel_for("Alt1"), "222")
+            self.assertEqual(rr.token_for("Alt1"), "other")
+
+            async def check():
+                db = await connect(self.path)
+                try:
+                    for who in ("000", "456"):
+                        await rr.ingest(
+                            db,
+                            None,
+                            self.root,
+                            "Main",
+                            dict(
+                                id=who,
+                                author=dict(id=who, bot=True),
+                                timestamp=datetime.now(timezone.utc).isoformat(),
+                                embeds=[dict(title="Hourly Report")],
+                            ),
+                        )
+                    self.assertEqual(
+                        [
+                            r[0]
+                            for r in await db.execute_fetchall(
+                                "SELECT message FROM rev_reports"
+                            )
+                        ],
+                        ["456"],
+                    )
+                finally:
+                    await db.close()
+
+            asyncio.run(check())
