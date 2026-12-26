@@ -461,7 +461,7 @@ function Breakdown({ activity: a }: { activity: Result['activity'] }) {
           <details className="panel break-card" key={key} open={count > 0}>
             <summary>
               <ChevronDown size={16} />
-              <img width={26} height={26} style={{objectFit:'contain',transform:key==='bugs'?'scaleX(-1)':undefined}} alt="" src={'/items/'+({bugs:'ladybug',quests:'polar-bear',tokens:'honey-token'}[key])+'.webp'}/>
+              <img width={26} height={26} style={{objectFit:'contain'}} alt="" src={'/items/'+({bugs:'ladybug',quests:'polar-bear',tokens:'honey-token'}[key])+'.webp'}/>
               <span>
                 <small>{key === 'bugs' ? 'Kills' : key}</small>
                 <strong>{count.toLocaleString()}</strong>

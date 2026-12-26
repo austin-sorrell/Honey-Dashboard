@@ -67,4 +67,4 @@ The catalog reads global and server-specific commands, subcommands, options and 
 
 [Revolution Discord guide](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/) · [Windows hotkeys](https://revolutionmacro.com/docs/settings/hotkeys/) · [RBC hotkeys](https://revolutionmacro.com/docs/tools/rbc-alt-gather/) · [Planter additions](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix2)
 
-The Ladybug2 and Honey Token icons come from the Bee Swarm Simulator Wiki. Polar Bear uses the wiki’s Polar artwork via the [Cobalt icon collection](https://github.com/WickedSoftworks/Cobalt/blob/HEAD/src/web/icons/SOURCES.md). Game artwork belongs to Onett and its creators.
+The Ladybug and Polar Bear icons use the supplied artwork. The Honey Token icon comes from the Bee Swarm Simulator Wiki. Game artwork belongs to Onett and its creators.
