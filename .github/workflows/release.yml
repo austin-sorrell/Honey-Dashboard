@@ -1,56 +1,41 @@
-name: Publish release
+name: Package Dashboard test release
 on:
+  workflow_dispatch:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+    paths: ['.github/workflows/release.yml', 'release-notes.md']
 permissions:
-  contents: read
+  contents: write
 jobs:
-  build:
-    if: github.event.repository.private == false
-    runs-on: macos-26
-    timeout-minutes: 12
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check dashboard version
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./frontend/package.json').version")"
-      - run: bash ios/build.sh
-      - name: Package and validate Windows installation
+      - name: Package the source matching the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git archive --format=zip --prefix=natro-analytics/ -o natro-analytics.zip HEAD README.md docs backend frontend initalize.bat start.bat ios/README.md
+          set -euo pipefail
+          version=$(node -p "require('./frontend/package.json').version")
+          [[ "$version" =~ ^1\.7\.[0-9]+$ ]]
+          draft=$(gh release view "$version" --json isDraft,targetCommitish)
+          test "$(jq -r .isDraft <<<"$draft")" = true
+          target=$(jq -r .targetCommitish <<<"$draft")
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          git fetch "https://github.com/$GITHUB_REPOSITORY.git" "$target" --depth=1
+          files=(README.md docs/setup.md backend frontend start.bat ios/README.md)
+          git diff --exit-code "$target" HEAD -- "${files[@]}"
+          git archive --format=zip --prefix=Dashboard/ -o Dashboard.zip "$target" "${files[@]}"
           PYTHONPATH=backend python3 - <<'PY'
           from pathlib import Path
           from tempfile import TemporaryDirectory
           from session_updates import stage, package_version
           with TemporaryDirectory() as tmp:
-              folder = stage(Path("natro-analytics.zip"), Path(tmp), (0,0,0))
-              assert package_version(folder) == package_version(Path("."))
+              app = stage(Path("Dashboard.zip"), Path(tmp), (0,0,0))
+              assert package_version(app) == package_version(Path("."))
           PY
-      - uses: actions/upload-artifact@v6
-        with:
-          name: downloads
-          path: |
-            natro-analytics.zip
-            ios/Dashboard.ipa
-            release-notes.md
-          retention-days: 2
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: downloads
-      - name: Publish Windows and iPhone downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mv ios/Dashboard.ipa Dashboard.ipa
-          sha256sum natro-analytics.zip Dashboard.ipa > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Natro Macro Dashboard $GITHUB_REF_NAME" \
-            --notes-file release-notes.md \
-            natro-analytics.zip Dashboard.ipa SHA256SUMS.txt
+          gh release upload "$version" Dashboard.zip
