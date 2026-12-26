@@ -1,8 +1,7 @@
-## Dashboard v1.7 Test 5
+## Dashboard v1.7 Test 6
 
-- The present counts down to February 28, 2027 at midnight Eastern.
-- Run history uses the full width of My Analytics and keeps both filters. Removed Gathering cycles, Profile comparison, Starts by hour and Field checks.
-- Removed Fleet Activity from desktop and mobile navigation.
-- Improved hourly report imports and per-account connection handling.
+Open **Macro Accounts → Discord** on the host, enter the bot token and channel ID, then choose **Test & save**. User ID is optional. Configure all RDP profiles from the same dashboard, using a distinct channel per profile.
+
+Dashboard verifies access before saving, protects credentials under the host Windows user, and refreshes report sync automatically. Disconnect keeps imported reports.
 
 Exit Dashboard on the alts first, then the host. Run start.bat on the host first to update.
