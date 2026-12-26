@@ -1,9 +1,8 @@
-First test build for Dashboard v1.7, packaged as 1.7.1 for automatic updates.
+## Dashboard v1.7 Test 2
 
-- Connect Revolution Macro on each Windows desktop using start.bat and manage it from the honey tray icon.
-- Monitor live charts and buff timelines. Saved captures are under Screenshots.
-- View original hourly images in Graphs after configuring Discord report sync.
-- Review runs, kills, quests and token pickups in My Analytics. Repeated errors are grouped.
-- Toggle interactive snow with the present button.
+- Commands puts Start, Pause, Stop, Screenshot, Report and Help first. Search by name or hotkey. Copy a command and submit it in Discord.
+- Connect a Revolution bot to list its registered slash commands, options and choices. The built-in guide works without credentials. See [Commands setup](https://github.com/austin-sorrell/Natro-Macro-Dashboard/blob/1.7.2/docs/setup.md#commands).
+- Idle sessions keep their last confirmed readings. A running Dashboard worker alone no longer keeps the macro online.
+- My Analytics uses Ladybug for kills, Polar Bear for quests and a honey token for the default token icon.
 
-Exit Dashboard on all desktops, then run start.bat on the host first. If the installed launcher predates automatic updates, back up the installation and extract Dashboard.zip into the existing folder. See docs/setup.md for setup and compatibility notes.
+Exit Dashboard on each desktop, then run start.bat on the host first. The updater uses Dashboard.zip.
