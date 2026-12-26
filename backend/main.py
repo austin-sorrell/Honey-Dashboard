@@ -399,11 +399,15 @@ async def live_readings(source: Source, account: Account = "all"):
         if row["name"] == "clock":
             entry["as_of"] = row["ts"]
     if not demo:
+        for row in await rows(db,"SELECT account,status,seen FROM rev_sources LEFT JOIN workers USING(account)"):
+            a=accounts.get(row["account"])
+            if a and "clock" in a and (now-a["as_of"]>90 or now-(row["seen"] or 0)>=40 or row["status"].startswith(("Worker offline","Revolution closed","Multiple active","Cannot read","Log reader error","Waiting for a .log"))):
+                a["clock"][1]=False
         await db.commit()  # End the WAL read snapshot before writing frame demand.
-        await db.execute(f"""INSERT OR REPLACE INTO hud_demand SELECT a.id,? FROM accounts a
-            LEFT JOIN hud_demand d ON d.account=a.id WHERE {selection} AND (d.seen IS NULL OR d.seen<=?)""",
-            (now,*args,now-4))
-        await db.commit()
+        active=[(a["id"],now,now-4) for a in accounts.values() if a.get("clock",[0,False])[1]]
+        if active:
+            await db.executemany("INSERT INTO hud_demand VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen WHERE seen<=?",active)
+            await db.commit()
     frames = await rows(db, f"""SELECT account,received,version FROM honey_frames
         JOIN accounts a ON a.id=account WHERE {selection} ORDER BY account""", args)
     return JSONResponse({"now": now, "accounts": list(accounts.values()), "frames": frames},

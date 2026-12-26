@@ -12,6 +12,7 @@ import './profiles.css'
 import './phone.css'
 import './gathering.css'
 import './monitor.css'
+import './commands.css'
 
 export const viewport: Viewport = {
   width: 'device-width',

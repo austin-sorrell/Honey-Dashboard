@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import {
   ChevronDown,
-  Bug,
   FlaskConical,
   Cherry,
   Egg,
@@ -411,7 +410,7 @@ function Runs({ d, reload }: { d: Result; reload: () => void }) {
     </>
   )
 }
-const icons: Record<string, typeof Bug> = {
+const icons: Record<string, typeof FlaskConical> = {
   Buffs: CircleFadingPlus,
   Fruits: Cherry,
   Consumables: FlaskConical,
@@ -462,13 +461,7 @@ function Breakdown({ activity: a }: { activity: Result['activity'] }) {
           <details className="panel break-card" key={key} open={count > 0}>
             <summary>
               <ChevronDown size={16} />
-              {key === 'bugs' ? (
-                <Bug color="#d98076" />
-              ) : key === 'quests' ? (
-                <img src="/items/quest.png" width={24} alt="" />
-              ) : (
-                <FlaskConical color="#c7acff" />
-              )}
+              <img width={26} height={26} style={{objectFit:'contain',transform:key==='bugs'?'scaleX(-1)':undefined}} alt="" src={'/items/'+({bugs:'ladybug',quests:'polar-bear',tokens:'honey-token'}[key])+'.webp'}/>
               <span>
                 <small>{key === 'bugs' ? 'Kills' : key}</small>
                 <strong>{count.toLocaleString()}</strong>

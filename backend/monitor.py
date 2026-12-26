@@ -77,12 +77,6 @@ def register_monitor(router, path):
                 "SELECT 1 FROM accounts WHERE id=? AND active=1", (slot,)
             ):
                 raise HTTPException(404)
-            await db.execute(
-                "INSERT INTO hud_demand VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen WHERE seen<=?",
-                (slot, now, now - 4),
-            )
-            await db.commit()
-            await db.execute("BEGIN")
             metrics = {
                 m["name"]: json.loads(m["value"])
                 for m in await rows(
@@ -105,9 +99,14 @@ def register_monitor(router, path):
                     else "Running"
                 )
                 if (last["status"] or "").startswith(
-                    ("Multiple active", "Cannot read", "Log reader error")
+                    ("Multiple active", "Cannot read", "Log reader error", "Waiting for a .log")
                 ):
                     state = "Check source"
+            if state=="Running":
+                await db.execute("INSERT INTO hud_demand VALUES(?,?) ON CONFLICT(account) DO UPDATE SET seen=excluded.seen WHERE seen<=?",(slot,now,now-4))
+                await db.commit()
+            elif last:
+                now=min(now,last["ts"])
             series = {}
             for t, k, v, phase in await db.execute_fetchall(
                 "SELECT ts,key,value,phase FROM live_samples WHERE account=? AND ts BETWEEN ? AND ? ORDER BY ts",

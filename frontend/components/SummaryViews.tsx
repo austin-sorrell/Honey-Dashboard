@@ -235,26 +235,29 @@ function AnalyticsHeader({ data, scope }: { data: Data; scope: Scope }) {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     let nextClockUpdate = 0
+    let idle=false
+    setSnapshot(null)
+    setActiveSeconds(null)
     async function refresh() {
       try {
         const res = await fetch('/api/live-readings?account=' + scope, {cache:'no-store', signal:controller.signal})
         if (res.ok) {
           const result: LiveSnapshot = await res.json()
           if (controller.signal.aborted) return
+          idle=!result.accounts.some(a=>a.clock?.[1])
           setSnapshot(result)
           // Share the HUD poll. Only recalculate the visible clock every ten seconds.
-          if (performance.now() >= nextClockUpdate) {
+          if (idle || performance.now() >= nextClockUpdate) {
             nextClockUpdate = performance.now() + 10000
             const times = result.accounts.flatMap(a => {
               if (!a.clock || a.as_of == null) return a.uptime == null ? [] : [a.uptime]
-              const age = Math.min(90, Math.max(0, Math.floor(result.now - a.as_of)))
-              return [a.clock[0] + (a.clock[1] && !data.demo ? age : 0)]
+              return [a.clock[0]]
             })
             setActiveSeconds(times.length ? Math.max(...times) : null)
           }
         }
       } catch { /* Keep the last received readings during a connection interruption. */ }
-      if (!controller.signal.aborted) timer = setTimeout(refresh, 2000)
+      if (!controller.signal.aborted) timer = setTimeout(refresh, idle ? 10000 : 2000)
     }
     refresh()
     return () => { controller.abort(); clearTimeout(timer) }

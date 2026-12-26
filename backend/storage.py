@@ -212,6 +212,7 @@ async def account_states(db, now, *, brief=False):
     live_values = {}
     for r in await rows(db, "SELECT * FROM metrics"):
         if r["name"] == "clock":
+            states[r["account"]]["clock_ts"] = r["ts"]
             states[r["account"]]["running"] = json.loads(r["value"])[1]
             states[r["account"]]["last"] = max(states[r["account"]]["last"] or 0, r["ts"])
         elif r["name"] in ("live_balance", "live_hph"):
@@ -230,8 +231,11 @@ async def account_states(db, now, *, brief=False):
             a = states[src["account"]]
             a["source"] = src["status"] if now-(src["seen"] or 0)<40 else "Worker offline"
     for a in states.values():
+        if "source" in a:
+            a["last"] = a.pop("clock_ts",None)
+            a["running"]=bool(a.get("running") and a["last"] and now-a["last"]<=90 and not a["source"].startswith(("Worker offline","Revolution closed","Multiple active","Cannot read","Log reader error","Waiting for a .log")))
         age = now - a["last"] if a["last"] is not None else None
-        a["health"] = "Waiting" if age is None else "Online" if age <= (90 if "source" in a else 3900) and a.get("source") != "Worker offline" and a.get("task") != "Stopped" else "Stale"
+        a["health"] = "Waiting" if age is None else "Online" if age <= (90 if "source" in a else 3900) and a.get("running") is not False and a.get("task") != "Stopped" else "Stale"
     return list(states.values())
 
 

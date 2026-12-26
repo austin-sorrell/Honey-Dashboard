@@ -1,0 +1,150 @@
+.cmd {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cmd-tools,
+.cmd-tools label,
+.cmd-tools a,
+.cmd-head,
+.cmd-tile header,
+.cmd-tile button,
+.cmd-block h2,
+.cmd-block div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cmd-tools,
+.cmd-block div {
+  flex-wrap: wrap;
+}
+.cmd-tools label,
+.cmd-tools select,
+.cmd-tools a,
+.cmd-manual,
+.cmd-block,
+.cmd-tile {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 11px 15px;
+  font-size: 14px;
+}
+.cmd-tools label {
+  flex: 1;
+  min-width: min(100%, 240px);
+  color: var(--muted);
+}
+.cmd-tools input {
+  background: none;
+  min-width: 0;
+  width: 100%;
+  outline: none;
+  color: var(--ink);
+}
+.cmd-tools label:focus-within {
+  border-color: var(--muted);
+}
+.cmd-tools a,
+.cmd-tile button {
+  transition: background-color 0.15s ease-out;
+}
+.cmd-tools a:hover,
+.cmd-tile button:hover {
+  background: var(--edge);
+}
+.cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.cmd .cmd-tile,
+.cmd .cmd-block {
+  padding: 18px;
+  border-radius: 16px;
+}
+.cmd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cmd-tile code {
+  font: 600 17px var(--ui);
+  min-width: 0;
+}
+.cmd-tile kbd,
+.cmd-block span {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  padding: 4px 9px;
+  border-radius: 7px;
+  font: 500 13px var(--ui);
+}
+.cmd-tile kbd {
+  margin-left: auto;
+}
+.cmd-tile button {
+  margin-top: auto;
+  align-self: start;
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.cmd p,
+.cmd small {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cmd h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.cmd-head,
+.cmd-key {
+  justify-content: space-between;
+}
+.cmd-head {
+  margin-top: 8px;
+  margin-bottom: -10px;
+}
+.cmd summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.cmd-block p {
+  margin: 10px 0;
+}
+.cmd-key {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.cmd-key:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+@media (max-width: 540px) {
+  .cmd-tools label {
+    flex-basis: 100%;
+  }
+  .cmd-tools a {
+    flex: 1;
+    justify-content: center;
+  }
+  .cmd-key {
+    justify-content: start;
+  }
+  .cmd-key small {
+    font-size: 12px;
+  }
+  .cmd-grid {
+    gap: 8px;
+  }
+}

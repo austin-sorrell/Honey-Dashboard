@@ -53,6 +53,22 @@ class Reader:
         self.file = None
         self.check = 0
 
+    def offline(self):
+        """Freeze the last confirmed sample on process exit without inventing uptime."""
+        with self.db:
+            row = self.db.execute(
+                "SELECT state,status FROM rev_sources WHERE account=? AND folder=?",
+                (self.slot, self.key),
+            ).fetchone()
+            if not row or row[1] == "Revolution closed":
+                return
+            st = json.loads(row[0])
+            if st.get("running"):
+                st.update(running=False, task="Stopped", label="Stopped")
+                self.save_metrics(st)
+                self.save_session(st)
+            self.write(st, "Revolution closed")
+
     def poll(self, now=None):
         now = int(time.time()) if now is None else now
         row = self.db.execute(
@@ -138,11 +154,51 @@ class Reader:
                 anchor = max(t, anchor)
                 if clock and st.get("last", 0) > anchor:
                     continue
-                if clock:
-                    self.advance(st, anchor)
+                # A cursor timestamp is not proof of macro activity. Idle debug
+                # output must not move the session clock or refresh its heartbeat.
+                if clock and (
+                    ": stack " in body
+                    or body.startswith(
+                        (
+                            "Balloon Honey:",
+                            "Pollen:",
+                            "Backpack:",
+                            "Detected Backpack:",
+                            "Starting Macro",
+                            "Macro Stopped",
+                            "Macro Paused",
+                            "Macro Resumed",
+                            "Gathering:",
+                            "Gathering Finished",
+                            "Walk:",
+                            "Key Press:",
+                            "Detected Honey:",
+                            "Detected Pollen:",
+                            "Converting ",
+                            "Finished Converting",
+                            "Travelling To:",
+                            "Returning To Hives",
+                            "Exiting Field",
+                            "Killing Bug:",
+                            "Bug Killed:",
+                            "Harvested:",
+                            "Planted:",
+                            "Collected From:",
+                            "Resetting Character:",
+                            "Disconnection Detected",
+                            "Game Loaded",
+                            "Opening Roblox",
+                            "Out of Field",
+                            "Field Drift",
+                            "Macro stall",
+                        )
+                    )
+                ):
+                    if st.get("running"):
+                        self.advance(st, anchor)
                 self.observe(st, anchor, level, body)
                 record_live(self, st, anchor, body)
-            if now >= st.get("trim", 0):
+            if st.get("running") and now >= st.get("trim", 0):
                 self.db.execute(
                     "DELETE FROM live_samples WHERE account=? AND ts<?",
                     (self.slot, now - 3600),
@@ -364,21 +420,23 @@ class Reader:
         if b in ("Macro Stopped", "Macro Paused"):
             if s["running"]:
                 s["before"] = s["task"]
-            s.update(running=False, task=b.split()[1])
+            s.update(running=False, task=b.split()[1], paused_at=t)
+            s.pop("rate_base", None)
             self.event(s, t, "End: Macro" if b.endswith("Stopped") else b)
             return
         if b == "Macro Resumed":
-            s.update(running=True, task=s.pop("before", "Running"))
+            s.update(running=True, task=s.pop("before", "Running"), last=t)
             self.event(s, t, b)
             return
         if not s["running"]:
-            # Some builds resume with a movement entry instead of an explicit marker.
+            # Ignore trailing movement and key events after a pause.
             if not (
                 s["task"] == "Paused"
-                and b.startswith(("Walk: ", "Key Press: ", "Gathering: "))
+                and b.startswith("Gathering: ")
+                and t - s.get("paused_at", 0) >= 2
             ):
                 return
-            s.update(running=True, task=s.pop("before", "Running"))
+            s.update(running=True, task=s.pop("before", "Running"), last=t)
             self.event(s, t, "Macro Resumed (activity detected)")
         if honey:
             n = honey[1].replace(",", "")

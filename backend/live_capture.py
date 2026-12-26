@@ -112,7 +112,10 @@ def main():
     except OSError:
         print("folder busy", flush=True)
         return
-    from revo_link import connection
+    from revo_link import connection, session_has_revolution
+    import subprocess
+    check_process = 0
+    present = False
     import json
 
     since = int(time.time())
@@ -129,7 +132,16 @@ def main():
                 print("ready", flush=True)
             heartbeat = now
         try:
-            reader.poll(now)
+            if now >= check_process:
+                check_process = now + 5
+                try:
+                    present = session_has_revolution()
+                except (OSError, subprocess.SubprocessError):
+                    present = False
+            if present:
+                reader.poll(now)
+            else:
+                reader.offline()
         except Exception as exc:
             import sys
 
@@ -154,7 +166,7 @@ def main():
                 WHERE d.account=? AND d.seen>=? AND m.name='clock' AND m.ts>=? AND json_extract(m.value,'$[1]')=1""",
                 (slot, now - 8, now - 90),
             ).fetchone()
-            if demand:
+            if demand and present:
                 try:
                     from hud import find_bars
 

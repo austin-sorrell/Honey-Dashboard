@@ -68,6 +68,21 @@ class GatheringTests(unittest.TestCase):
             data["tokens"], {"Fruits": {"Strawberry": 4}, "Buffs": {"Focus": 1}}
         )
 
+    def test_live_stops_scrolling(self):
+        self.feed(
+            (-45, "Starting Macro"),
+            (-35, "Detected Honey: 1000"),
+            (-24, "Macro Stopped"),
+            (-1, "Idle"),
+        )
+        feed = self.client.get("/api/monitor/Main").json()
+        self.assertEqual(feed["state"], "Inactive")
+        self.assertEqual(feed["now"], self.now - 24)
+        self.assertEqual(
+            self.db.execute("select count(*) from hud_demand").fetchone()[0], 0
+        )
+        self.assertIsNone(feed["frame"])
+
     def test_live_readings(self):
         self.feed(
             (-31, "Starting Macro"),

@@ -5,6 +5,7 @@ export type View =
   | 'Hardware'
   | 'Overview'
   | 'Macro Accounts'
+  | 'Commands'
   | 'Releases'
   | 'My Analytics'
   | 'Fleet Activity'
@@ -105,7 +106,7 @@ export const stamp = (ts: Value) =>
   ts == null ? 'Awaiting log data' : dateText(ts) + ' · ' + clock(ts) + ' EST'
 export const COLORS = ['#9bb5d0', '#76a8db', '#94be9b', '#ae95db', '#da9095']
 export const navGroups: { name: string; items: View[] }[] = [
-  { name: 'Dashboard', items: ['Overview', 'Macro Accounts', 'Hardware', 'Releases'] },
+  { name: 'Dashboard', items: ['Overview', 'Macro Accounts', 'Commands', 'Hardware', 'Releases'] },
   {
     name: 'Analytics',
     items: ['My Analytics', 'Fleet Activity', 'Live', 'Screenshots', 'Graphs', 'Event Logs'],

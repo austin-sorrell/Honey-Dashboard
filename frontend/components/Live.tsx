@@ -304,6 +304,7 @@ export function Live({ account }: { account: Account }) {
     let timer: ReturnType<typeof setTimeout>,
       cancel = false
     const c = new AbortController()
+    let idle=false
     async function poll() {
       try {
         if (!document.hidden) {
@@ -314,6 +315,7 @@ export function Live({ account }: { account: Account }) {
           if (!r.ok) throw Error()
           const result = await r.json()
           if (!cancel) {
+            idle=result.state!=="Running"
             set(result)
             fail(false)
           }
@@ -321,7 +323,7 @@ export function Live({ account }: { account: Account }) {
       } catch {
         if (!cancel) fail(true)
       }
-      if (!cancel) timer = setTimeout(poll, 2000)
+      if (!cancel) timer = setTimeout(poll, idle ? 10000 : 2000)
     }
     poll()
     return () => {

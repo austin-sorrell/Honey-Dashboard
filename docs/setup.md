@@ -56,3 +56,15 @@ REVO_CHANNEL_ALT3=
 Use the raw token without a Bot prefix. Optionally set REVO_WEBHOOK_ID_MAIN or the corresponding alt variable to the numeric ID of a single allowed webhook. A webhook ID is different from its URL and token. Channel IDs must be unique per slot.
 
 5. Start the dashboard host first. Check **Graphs** for the selected account’s sync status. Connected means Discord accepted the channel history request. The first read checks the latest 100 messages. The collector polls again every minute for newer messages. It imports webhook embeds titled Hourly Report. Image-only reports cannot supply precise buff numbers. Check the channel, message intent and webhook filter if imports remain empty. A 401 indicates a token issue and a 403 usually means missing channel access.
+
+## Commands
+
+The top cards cover the common Revolution bot commands. Search by command name or hotkey. Copy a command, open the intended bot channel, then select and submit it in Discord. Dashboard never sends a bot command or presses a key. An RDP desktop’s local hotkeys apply to the active Revolution account on that desktop.
+
+For a live slash-command list, use Revolution’s Bot mode with slash commands enabled. In the host’s private backend/.env, set REVO_COMMAND_TOKEN to the token of the bot registered by Revolution, REVO_SERVER_ID to the Discord server ID, and REVO_COMMAND_CHANNEL_MAIN or the corresponding alt setting to the bot channel ID. Separate bots can use REVO_COMMAND_TOKEN_MAIN, REVO_COMMAND_TOKEN_ALT1 and equivalent overrides. Restart Dashboard. Keep this file accessible only to trusted users. Never paste tokens in the browser or a chat.
+
+The catalog reads global and server-specific commands, subcommands, options and choices. Definitions are cached for five minutes. If the bot is unavailable the page shows a guide. Prefix mode uses the default ! prefix. Check the bot’s help for custom prefixes and commands specific to that mode.
+
+[Revolution Discord guide](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/) · [Windows hotkeys](https://revolutionmacro.com/docs/settings/hotkeys/) · [RBC hotkeys](https://revolutionmacro.com/docs/tools/rbc-alt-gather/) · [Planter additions](https://github.com/nosyliam/revolution-macro/releases/tag/v0.9d-hotfix2)
+
+The Ladybug2 and Honey Token icons come from the Bee Swarm Simulator Wiki. Polar Bear uses the wiki’s Polar artwork via the [Cobalt icon collection](https://github.com/WickedSoftworks/Cobalt/blob/HEAD/src/web/icons/SOURCES.md). Game artwork belongs to Onett and its creators.

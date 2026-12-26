@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  SquareTerminal,
   Cpu,
   Activity,
   ArrowRight,
@@ -60,6 +61,7 @@ function warmHardware() {
   void import('../components/PcScene').catch(()=>{})
   void import('../components/pcAsset').then(m=>m.pcAsset()).catch(()=>{})
 }
+const Commands = dynamic(() => import('../components/Commands'))
 const AnalyticsRuns = dynamic(() => import('../components/AnalyticsRuns'))
 const Hardware = dynamic(() => import('../components/Hardware'), { ssr: false })
 const phoneTabs = [
@@ -69,6 +71,7 @@ const phoneTabs = [
   { view: 'Graphs', label: 'Graphs' },
 ] as const
 const icons = {
+  Commands: SquareTerminal,
   Hardware: Cpu,
   Releases: Package,
   Overview: LayoutDashboard,
@@ -83,7 +86,7 @@ const icons = {
   Resources: Link2,
 }
 const morePages: View[] = [
-  'Screenshots', 'Macro Accounts', 'Fleet Activity', 'Event Logs', 'Hardware',
+  'Commands', 'Screenshots', 'Macro Accounts', 'Fleet Activity', 'Event Logs', 'Hardware',
   'Linked Accounts', 'Releases', 'Resources',
 ]
 function Brand() {
@@ -490,7 +493,7 @@ export default function Dashboard() {
   }
   useEffect(() => {
     if (
-      (view === 'Overview' || view === 'Graphs' || view === 'Live' || view === 'Screenshots') &&
+      (view === 'Overview' || view === 'Commands' || view === 'Graphs' || view === 'Live' || view === 'Screenshots') &&
       scope === 'all' &&
       data?.accounts.length
     )
@@ -508,7 +511,7 @@ export default function Dashboard() {
     if (!bridge) return
     const supportsAll = ['My Analytics', 'Fleet Activity', 'Event Logs'].includes(view)
     const slots: { id: Scope; name: string }[] = []
-    if (!locked && data?.accounts.length && (supportsAll || ['Overview', 'Live', 'Screenshots', 'Graphs'].includes(view))) {
+    if (!locked && data?.accounts.length && (supportsAll || ['Overview', 'Commands', 'Live', 'Screenshots', 'Graphs'].includes(view))) {
       if (supportsAll) slots.push({id: 'all', name: 'All'})
       for (const {id, name} of data.accounts) slots.push({id, name})
     }
@@ -741,13 +744,14 @@ export default function Dashboard() {
                 'Graphs',
                 'Live',
                 'Screenshots',
+                'Commands',
                 'Event Logs',
               ].includes(view) && (
                 <Selector
                   scope={scope}
                   states={data?.accounts || []}
                   change={select}
-                  individual={view === 'Graphs' || view === 'Live' || view === 'Screenshots'}
+                  individual={view === 'Commands' || view === 'Graphs' || view === 'Live' || view === 'Screenshots'}
                 />
               )}
             </div>
@@ -849,6 +853,7 @@ export default function Dashboard() {
                 {view === 'Live' && (scope === 'all' ? <Empty go={()=>go('Macro Accounts')}/> : <Live key={scope} account={scope}/>)}
                 {view === 'Screenshots' && (scope === 'all' ? <p className="table-empty">Connect a macro account to take screenshots.</p> : <Screenshots key={scope} account={scope} />)}
                 {view === 'Graphs' && <Gallery key={scope} scope={scope} refresh={tick}/>}
+                {view === 'Commands' && <Commands key={scope} scope={scope}/>}
                 {view === 'Resources' && <section className="panel summary-block resource-links">
                   <a href="https://beeswarm.live/" target="_blank" rel="noreferrer">Bee Swarm Live</a>
                   <a href="https://bsstrades.com/" target="_blank" rel="noreferrer">BSS Trades</a>

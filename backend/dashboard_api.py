@@ -26,6 +26,8 @@ def install_routes(app, db_path, data_dir, authorized, signer):
     from fastapi import APIRouter
 
     router = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
+    from command_catalog import install_catalog
+    install_catalog(router)
 
     async def edit_db():
         db = await connect(db_path)

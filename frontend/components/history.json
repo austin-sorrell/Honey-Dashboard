@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 2",
+    "Added Commands, updated activity icons and stopped inactive sessions from advancing live readings."
+  ],
+  [
     "1.7 Test 1",
     "Revolution Macro support, automatic Windows updates, Live charts and 3D tokens, original hourly graphs, Runs in My Analytics, grouped errors and interactive Beesmas snow."
   ],

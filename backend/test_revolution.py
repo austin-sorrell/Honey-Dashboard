@@ -54,6 +54,55 @@ class Logs(unittest.TestCase):
             )
         }
 
+    def test_idle_log_noise_does_not_advance_clock(self):
+        self.feed(
+            [
+                (-50, "Starting Macro"),
+                (-49, "Detected Honey: 1000"),
+                (-40, "Macro Paused"),
+                (-39, "Key Press: W"),
+                (-20, "Detected Honey: 1050"),
+                (-5, "Waiting for actions"),
+            ]
+        )
+        self.assertEqual(self.values()["clock"], [10, False])
+        self.assertEqual(self.values()["balance"], 1000)
+        self.feed(
+            [
+                (-4, "Macro Resumed"),
+                (-2, "Macro Stopped"),
+                (-1, "Detected Honey: 1100"),
+                (0, "Walk: idle"),
+            ]
+        )
+        self.assertEqual(self.values()["clock"], [12, False])
+        self.assertEqual(self.values()["balance"], 1000)
+
+    def test_closed_process_freezes_clock(self):
+        self.feed(
+            [
+                (-45, "Starting Macro"),
+                (-25, "Gathering: Pine Tree"),
+                (-1, "Background check"),
+            ]
+        )
+        self.assertEqual(self.values()["clock"], [20, True])
+        self.reader.offline()
+        self.reader.offline()
+        self.assertEqual(self.values()["clock"], [20, False])
+        self.db.execute("insert into workers values('Main',?)", (self.now,))
+        self.db.commit()
+        with TestClient(main.app) as c:
+            self.assertFalse(
+                c.get("/api/live-readings").json()["accounts"][0]["clock"][1]
+            )
+            self.assertEqual(
+                self.db.execute("select count(*) from hud_demand").fetchone()[0], 0
+            )
+            self.assertFalse(
+                c.get("/api/analytics?brief=true").json()["accounts"][0]["running"]
+            )
+
     def test_pause_and_spike(self):
         self.feed(
             [
