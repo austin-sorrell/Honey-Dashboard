@@ -28,8 +28,8 @@ function Toast({notice,remove}:{notice:Notice;remove:(id:string)=>void}){
     const timer=setTimeout(()=>remove(notice.id),220)
     return ()=>clearTimeout(timer)
   },[closing,notice.id,remove])
-  return <article className={notice.critical?'critical':''} data-closing={closing}>
-    <span>{notice.text}</span><button data-sensitive aria-label="Dismiss notification" onClick={()=>setClosing(true)}><X size={15}/></button>
+  return <article className={notice.critical?'critical':''} data-closing={closing} onClick={()=>setClosing(true)}>
+    <span>{notice.text}</span><button data-sensitive aria-label="Dismiss notification"><X size={15}/></button>
   </article>
 }
 export function Notifications(){
@@ -41,13 +41,13 @@ export function Notifications(){
   useEffect(()=>{
     setReady(true)
     let saved:Notice[]=[]
-    try{saved=JSON.parse(localStorage.getItem('natro-notices')||'[]')}catch{}
+    try{saved=JSON.parse(localStorage.getItem('dashboard-notices')||'[]')}catch{}
     const seen=new Set(saved.map(n=>n.id))
     setHistory(saved)
     function add(n:Notice,popup:boolean){
       if(seen.has(n.id))return
       seen.add(n.id); saved=[n,...saved].sort((a,b)=>b.ts-a.ts).slice(0,100);setHistory(saved)
-      try{localStorage.setItem('natro-notices',JSON.stringify(saved))}catch{}
+      try{localStorage.setItem('dashboard-notices',JSON.stringify(saved))}catch{}
       if(popup){
         setToasts(v=>[n,...v].slice(0,3))
       }

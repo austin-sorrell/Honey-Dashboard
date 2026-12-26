@@ -36,6 +36,7 @@ async def overview_stats(db, ids):
         FROM hourly WHERE account IN ({slots})) SELECT uptime,totals FROM ranked WHERE rn=1""",
         ids,
     )
+    latest.extend(await rows(db, f"SELECT uptime,totals FROM rev_sessions WHERE account IN ({slots})", ids))
     totals = {}
     for row in latest:
         for key, val in json.loads(row["totals"]).items():

@@ -1,8 +1,9 @@
 import json
+import re
 import time
 
 import aiosqlite
-from telemetry import ACCOUNTS, NECTARS, parse_payload
+from telemetry import ACCOUNTS, NECTARS, NUMBER, MULTIPLIER, parse_payload
 
 METRICS = ("hph", "session", "total", "balance", "uptime", "task", *NECTARS)
 # Shared by the partial index and the bell query. This keeps polling bounded on long sessions.
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS account_ts ON events(account, ts);
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
+CREATE INDEX IF NOT EXISTS event_totals ON events(account,received);
 CREATE INDEX IF NOT EXISTS notification_events ON events(id) WHERE {NOTICE_FILTER};
 CREATE TABLE IF NOT EXISTS metrics (
     account TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, ts INTEGER NOT NULL,
@@ -37,6 +39,7 @@ CREATE TABLE IF NOT EXISTS images (
     original TEXT NOT NULL, kind TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS image_ts ON images(ts);
+CREATE INDEX IF NOT EXISTS hourly_images ON images(account,ts,id) WHERE kind='Hourly report';
 """
 
 
@@ -50,7 +53,9 @@ async def initialize(path):
     db = await connect(path)
     try:
         from live import SCHEMA as live_schema
-        await db.executescript(SCHEMA + live_schema)
+        from revolution import SCHEMA as rev_schema
+        from revo_reports import SCHEMA as report_schema
+        await db.executescript(SCHEMA + live_schema + rev_schema + report_schema)
         await db.execute(
             "INSERT OR IGNORE INTO accounts(id,name) SELECT DISTINCT account,replace(account,'Alt','Alt ') FROM events"
         )
@@ -60,6 +65,16 @@ async def initialize(path):
         if (await db.execute_fetchall("PRAGMA user_version"))[0][0] == 0:
             await repair_legacy_samples(db)
             await db.execute("PRAGMA user_version=1")
+        # Keep historical rows intact while hiding repeat placeholders from all feeds.
+        await db.executescript("""
+        CREATE INDEX IF NOT EXISTS legacy_revo_errors ON events(account,ts,id)
+            WHERE summary='Error: Revolution reported an error. Check the local log.';
+        CREATE VIEW IF NOT EXISTS display_events AS SELECT e.* FROM events e
+          WHERE e.summary!='Error: Revolution reported an error. Check the local log.'
+          OR NOT EXISTS (SELECT 1 FROM events prev WHERE prev.account=e.account
+             AND prev.summary='Error: Revolution reported an error. Check the local log.'
+             AND prev.ts BETWEEN e.ts-e.ts%300 AND e.ts AND prev.id<e.id);
+        """)
         await db.commit()
     finally:
         await db.close()
@@ -150,7 +165,7 @@ def mean(values):
     return sum(known) / len(known) if known else None
 
 
-async def account_states(db, now):
+async def account_states(db, now, *, brief=False):
     stats = {
         r["account"]: r
         for r in await rows(
@@ -159,7 +174,7 @@ async def account_states(db, now):
         SELECT account, count(*) AS events,max(received) AS last FROM events GROUP BY account""",
         )
     }
-    recent = {
+    recent = {} if brief else {
         r["account"]: r
         for r in await rows(
             db,
@@ -197,6 +212,7 @@ async def account_states(db, now):
     live_values = {}
     for r in await rows(db, "SELECT * FROM metrics"):
         if r["name"] == "clock":
+            states[r["account"]]["running"] = json.loads(r["value"])[1]
             states[r["account"]]["last"] = max(states[r["account"]]["last"] or 0, r["ts"])
         elif r["name"] in ("live_balance", "live_hph"):
             live_values[r["account"], r["name"][5:]] = json.loads(r["value"])
@@ -208,9 +224,14 @@ async def account_states(db, now):
         account = states.get(frame["account"])
         if account:
             account["last"] = max(account["last"] or 0, frame["received"])
+    for src in await rows(db, """SELECT r.account,r.status,w.seen FROM rev_sources r
+                                  LEFT JOIN workers w USING(account)"""):
+        if src["account"] in states:
+            a = states[src["account"]]
+            a["source"] = src["status"] if now-(src["seen"] or 0)<40 else "Worker offline"
     for a in states.values():
         age = now - a["last"] if a["last"] is not None else None
-        a["health"] = "Waiting" if age is None else "Online" if age <= 3900 else "Stale"
+        a["health"] = "Waiting" if age is None else "Online" if age <= (90 if "source" in a else 3900) and a.get("source") != "Worker offline" and a.get("task") != "Stopped" else "Stale"
     return list(states.values())
 
 
@@ -229,6 +250,74 @@ async def as_of(db, demo):
         sample = await db.execute_fetchall("SELECT max(received) FROM events")
         return sample[0][0] + 75
     return int(time.time())
+
+
+def latest_buff(name, points):
+    """Use the final reading, guarding against one missed Wealth Clock digit."""
+    last = int(max(points, key=int))
+    value = points[str(last)]
+    # StatMonitor uses six-second slots 1..600. Do not resurrect an
+    # hour-old effect when no usable sample arrived in the final minute.
+    limits = {"clock": 5, "mondo": 10, "blessing": 100, "bloat": 6, "tideblessing": 1.2}
+    if last < 591 or last > 600 or not 0 <= value <= limits[name]:
+        return None
+    # StatMonitor falls back to 1 when the icon matches but its digit does not.
+    # Only bridge one ambiguous sample between consecutive six-second readings.
+    if name == "clock" and value == 1:
+        previous = points.get(str(last - 1))
+        if previous in (2, 3, 4, 5) and previous == points.get(str(last - 2)):
+            return previous
+    return value
+
+
+def conversion_gain(samples, start, end):
+    """Interpolate only within a continuous series of same-session readings."""
+    before = [i for i, point in enumerate(samples) if point["ts"] <= start]
+    after = [i for i, point in enumerate(samples) if point["ts"] >= end]
+    if not before or not after:
+        return None
+    points = samples[before[-1]:after[0]+1]
+    gain = 0
+    for a, b in zip(points, points[1:]):
+        elapsed = b["ts"] - a["ts"]
+        delta = b["session"] - a["session"]
+        active = b["uptime"] - a["uptime"]
+        if not 0 < elapsed <= 80 or delta < 0 or abs(active - elapsed) > 8 or active <= 0:
+            return None
+        overlap = min(b["ts"], end) - max(a["ts"], start)
+        gain += delta * overlap / elapsed
+    return round(gain)
+
+
+async def balloon_amount(db, event):
+    payload = json.loads(event.pop("raw"))
+    if not re.search(r"Balloon Refreshed", event["summary"], re.I):
+        return
+    # Read only explicitly attributed honey, never the current balance or HPH.
+    text = [event["summary"], str(payload.get("content", ""))]
+    for embed in payload.get("embeds") or []:
+        if isinstance(embed, dict):
+            text.append(str(embed.get("description", "")))
+            text.extend(f"{f.get('name')}: {f.get('value')}" for f in embed.get("fields") or [] if isinstance(f, dict))
+    value = re.search(r"\b(?:balloon honey|honey from balloon|honey (?:made|earned|gained)|honey converted)\s*[:=]\s*\+?" + NUMBER,
+                      "\n".join(text).replace("*", "").replace(chr(96), ""), re.I)
+    if value and not value[1].startswith("-"):
+        event["honey"] = float(value[1].replace(",", "")) * MULTIPLIER[value[2].lower()]
+        return
+    match = re.search(r"\bTime:\s*(\d+(?::\d{2}){1,2})\b", event["summary"], re.I)
+    if not match:
+        return
+    seconds = sum(int(part)*scale for part, scale in zip(reversed(match[1].split(":")), (1,60,3600)))
+    if not 0 < seconds <= 3600:
+        return
+    end = event["ts"]
+    start = end - seconds
+    samples = await rows(db, """SELECT ts,session,uptime FROM events
+        WHERE account=? AND ts BETWEEN ? AND ? AND session>=0 AND uptime IS NOT NULL
+        AND summary LIKE 'Uptime:%' ORDER BY ts,id""", (event["account"],start-80,end+80))
+    gain = conversion_gain(samples, start, end)
+    if gain is not None:
+        event.update(honey=gain, estimated=True)
 
 
 async def analytics(db, account, period, demo):
@@ -278,13 +367,16 @@ async def analytics(db, account, period, demo):
     )
     events = await rows(
         db,
-        f"""SELECT id,account,ts,summary,kind FROM events
-        WHERE {condition} AND ts>=? ORDER BY ts DESC,id DESC LIMIT 75""",
+        f"""SELECT id,account,ts,summary,kind FROM display_events
+        WHERE {condition} AND ts>=?
+        AND NOT (summary='Honey reading' OR summary LIKE 'Uptime:%' OR summary LIKE 'Current Honey:%'
+                 OR summary LIKE 'Session Honey:%' OR summary LIKE 'Honey / Hour:%')
+        ORDER BY ts DESC,id DESC LIMIT 75""",
         (*ids, start),
     )
     reports = await rows(
         db,
-        f"SELECT * FROM images WHERE {condition} AND kind='Hourly report' ORDER BY ts DESC,id DESC LIMIT 1",
+        f"SELECT * FROM images WHERE {condition} AND kind='Hourly report' AND original GLOB 'Revolution-*' AND EXISTS(SELECT 1 FROM events WHERE id=images.event_id AND summary='Revolution hourly report') ORDER BY ts DESC,id DESC LIMIT 1",
         ids,
     )
     from hourly import overview_stats
@@ -299,9 +391,11 @@ async def analytics(db, account, period, demo):
     cooldowns = await rows(db, f"""SELECT account,summary,max(ts) AS ts FROM events
         WHERE {condition} AND summary LIKE '%cooldown%' GROUP BY account,summary
         ORDER BY ts DESC LIMIT 10""", ids)
-    recent_activity = await rows(db, f"""SELECT account,summary,ts FROM events WHERE {condition}
+    recent_activity = await rows(db, f"""SELECT account,summary,ts,raw FROM events WHERE {condition}
         AND (summary LIKE 'Starting: %Quest:%' OR summary LIKE 'Converting: Balloon Refreshed%Time:%')
         ORDER BY ts DESC,id DESC LIMIT 12""", ids)
+    for event in recent_activity:
+        await balloon_amount(db, event)
     effects = []
     projected_by_account = {}
     incoming_planters = []
@@ -310,13 +404,30 @@ async def analytics(db, account, period, demo):
         USING(account,end)""", ids):
         report = json.loads(row["payload"])
         buffs = report.get("buffs", {})
-        if now - 3900 <= row["end"] <= now:
-            projected_by_account[row["account"]] = report.get("projected", {})
+        if row["end"] <= now:
+            state = next(a for a in selected if a["id"] == row["account"])
+            for key, percent in report.get("nectars", {}).items():
+                name = key.lower().capitalize()
+                if name in NECTARS and state[name] is None:
+                    state[name] = min(100, max(0, percent))
+            projected_by_account[row["account"]] = {k.lower(): v for k, v in report.get("projected", {}).items()}
             for planter in report.get("planters", []):
                 incoming_planters.append({**planter, "account": row["account"], "reported": row["end"]})
-        samples = {name: points[max(points, key=int)] for name, points in buffs.items()
+        samples = {name: latest_buff(name, points) for name, points in buffs.items()
                    if points and name in ("blessing","mondo","clock","bloat","tideblessing")}
         effects.append({"account": row["account"], "end": row["end"], "buffs": samples})
+    for row in await rows(db,f"""SELECT account,ts,payload FROM rev_reports r
+        WHERE {condition} AND ts<=? AND ts=(SELECT max(ts) FROM rev_reports WHERE account=r.account AND ts<=?)
+        ORDER BY ts DESC""", (*ids,now,now)):
+        account=row["account"]
+        if any(e["account"]==account and e["end"]>=row["ts"] for e in effects):
+            continue
+        report=json.loads(row["payload"])
+        effects=[e for e in effects if e["account"]!=account]
+        effects.append({"account":account,"end":row["ts"],"buffs":report["buffs"]})
+        state=next(a for a in selected if a["id"]==account)
+        for n in NECTARS:
+            state[n]=report["nectars"].get(n)
     harvests = await rows(
         db,
         f"""SELECT summary, count(*) AS count FROM events
@@ -359,8 +470,8 @@ async def analytics(db, account, period, demo):
         },
         "incoming_planters": incoming_planters,
         "incoming_nectar": {
-            n: mean(min(100 - min(100, max(0, a[n])), max(0, projected_by_account.get(a["id"], {}).get(n.lower(), 0)))
-                    for a in selected if a[n] is not None)
+            n: mean(min(100 - min(100, max(0, a[n] or 0)), max(0, projected_by_account.get(a["id"], {}).get(n.lower(), 0)))
+                    for a in selected if a[n] is not None or n.lower() in projected_by_account.get(a["id"], {}))
             for n in NECTARS
         },
         "nectars": {n: mean(a[n] for a in selected) for n in NECTARS},

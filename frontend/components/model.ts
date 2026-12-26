@@ -10,6 +10,7 @@ export type View =
   | 'Fleet Activity'
   | 'Graphs'
   | 'Live'
+  | 'Screenshots'
   | 'Event Logs'
   | 'Linked Accounts'
   | 'Resources'
@@ -21,7 +22,9 @@ export type AccountState = {
   name: string
   events: number
   last: Value
+  running?: boolean
   health: string
+  source?: string
   hph: Value
   avg: Value
   session: Value
@@ -59,7 +62,7 @@ export type Data = {
   incoming_nectar: Record<string, Value>
   nectars: Record<string, Value>
   planters: { by_type: Record<string, number>; by_field: Record<string, number> }
-  recent_activity: { account: Account; summary: string; ts: number }[]
+  recent_activity: { honey?: Value; estimated?: boolean; account: Account; summary: string; ts: number }[]
   collections: { name: string; count: number }[]
   cooldowns: { account: Account; summary: string; ts: number }[]
   effects: { account: Account; end: number; buffs: Record<string,number> }[]
@@ -99,13 +102,13 @@ export const clock = (ts: number) =>
     timeZone: 'Etc/GMT+5',
   })
 export const stamp = (ts: Value) =>
-  ts == null ? 'Awaiting webhook' : dateText(ts) + ' · ' + clock(ts) + ' EST'
+  ts == null ? 'Awaiting log data' : dateText(ts) + ' · ' + clock(ts) + ' EST'
 export const COLORS = ['#9bb5d0', '#76a8db', '#94be9b', '#ae95db', '#da9095']
 export const navGroups: { name: string; items: View[] }[] = [
   { name: 'Dashboard', items: ['Overview', 'Macro Accounts', 'Hardware', 'Releases'] },
   {
     name: 'Analytics',
-    items: ['My Analytics', 'Fleet Activity', 'Live', 'Graphs', 'Event Logs'],
+    items: ['My Analytics', 'Fleet Activity', 'Live', 'Screenshots', 'Graphs', 'Event Logs'],
   },
   { name: 'Miscellaneous', items: ['Linked Accounts', 'Resources'] },
 ]

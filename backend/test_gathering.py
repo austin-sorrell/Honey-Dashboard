@@ -1,0 +1,259 @@
+import asyncio
+import io
+import json
+import os
+import sqlite3
+import tempfile
+import time
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import revo_reports as rr
+from dashboard_api import install_routes
+from revolution import Reader
+from storage import analytics, connect, initialize
+
+
+class GatheringTests(unittest.TestCase):
+    def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.root = Path(temp)
+        self.path = self.root / "dashboard.sqlite3"
+        asyncio.run(initialize(self.path))
+        self.db = sqlite3.connect(self.path)
+        self.addCleanup(self.db.close)
+        self.reader = Reader(self.db, "Main", self.root)
+        self.now = int(time.time())
+        app = FastAPI()
+        install_routes(app, self.path, self.root, lambda: None, None)
+        self.client = self.enterContext(TestClient(app))
+
+    def feed(self, *items):
+        with (self.root / "run.log").open("a") as f:
+            for offset, msg in items:
+                f.write(
+                    time.strftime("[%H:%M:%S]", time.localtime(self.now + offset))
+                    + " INFO: "
+                    + msg
+                    + "\n"
+                )
+        self.reader.poll(self.now)
+        res = self.client.get("/api/gathering/Main")
+        self.assertEqual(res.status_code, 200)
+        return res.json()
+
+    def test_activity(self):
+        data = self.feed(
+            (-70, "Starting Macro"),
+            (-61, "Bug Killed: Beetle"),
+            (-57, "Bug Killed: Mantis in Pine Tree Field"),
+            (-54, "Polar Bear Quest Completed: Picnic"),
+            (-45, "Token Collected: Strawberry x4"),
+            (-43, "Collected Token: Focus"),
+            (-42, "Token Collected: secret"),
+        )["activity"]
+        self.assertEqual(
+            data["fields"],
+            {"Pine Tree": {"Mantis": 1}, "No field recorded": {"Beetle": 1}},
+        )
+        self.assertEqual(data["quests"], {"Polar Bear": {"Picnic": 1}})
+        self.assertEqual(
+            data["tokens"], {"Fruits": {"Strawberry": 4}, "Buffs": {"Focus": 1}}
+        )
+
+    def test_live_readings(self):
+        self.feed(
+            (-31, "Starting Macro"),
+            (-30, "Detected Honey: 100000"),
+            (-29, "Gathering: Pine Tree"),
+            (-20, "Detected Honey: 101000"),
+            (-19, "Pollen: 40%"),
+            (-18, "Pop Star: stack 1 -> 2"),
+        )
+        series = self.client.get("/api/monitor/Main").json()["series"]
+        self.assertEqual(series["honey"][0][1], 100)
+        self.assertEqual(series["pollen"][0][1], 40)
+        self.assertEqual(series["popstar"][0][1], 2)
+
+    def test_default_pause_and_quest(self):
+        out = self.feed(
+            (-210, "Starting Macro"),
+            (-208, "Detected Honey: 200000"),
+            (-202, "Travelling To: Pine Tree Field"),
+            (-200, "Gathering: Pine Tree"),
+            (-170, "Macro Paused"),
+            (-130, "Macro Resumed"),
+            (-100, "Exiting Field"),
+            (-90, "Converting Balloon"),
+            (-82, "Detected Honey: 202000"),
+            (-80, "Finished Converting Balloon"),
+            (-79, "Travelling To: Collect Pollen In Rose (Polar Bear)"),
+            (-71, "Gathering: Rose"),
+            (-60, "Gathering Finished"),
+            (-45, "Travelling To: Bamboo Field"),
+            (-41, "Gathering: Clover"),
+            (-20, "Resetting Character: Attempt 1"),
+        )
+        last, quest, normal = out["runs"]
+        self.assertEqual(
+            (normal["profile"], normal["flags"], normal["gather"], normal["gain"]),
+            ("Kettle", [], 60, 2000),
+        )
+        self.assertEqual(
+            (quest["purpose"], quest["profile"]), ("Polar Bear", "Unspecified")
+        )
+        self.assertEqual(last["flags"], ["Expected Bamboo", "Resetting Character"])
+        url = "/api/gathering/Main/" + str(quest["id"])
+        self.assertEqual(
+            self.client.put(url, json={"profile": "AI - Polar Bear"}).status_code, 200
+        )
+        self.assertEqual(
+            self.client.get("/api/gathering/Main").json()["runs"][1]["profile"],
+            "AI - Polar Bear",
+        )
+        self.assertEqual(
+            self.client.put(
+                url.replace("Main", "Alt1"), json={"profile": "Kettle"}
+            ).status_code,
+            404,
+        )
+        self.assertEqual(self.client.put(url, json={"profile": ""}).status_code, 200)
+        self.assertEqual(
+            self.client.get("/api/gathering/Main").json()["runs"][1]["profile"],
+            "Unspecified",
+        )
+
+    def test_signals_and_planters(self):
+        out = self.feed(
+            (-31, "Starting Macro"),
+            (-30, "Relay Connected"),
+            (-29, "Tad Sync: Waiting"),
+            (-28, "Travelling To: Planting Tacky Planter (Sunflower)"),
+            (-26, "Planted: Tacky Planter"),
+            (-22, "Planter growth: Tacky in Sunflower read 55%"),
+            (-16, "Gathering: Pepper"),
+            (-15, "Movement Profile: Red hive"),
+            (-10, "Off Field"),
+            (-8, "Macro Stopped"),
+        )
+        self.assertEqual(out["relay"]["text"], "Relay Connected")
+        self.assertIn("Sunflower", out["planters"][1]["text"])
+        self.assertEqual(out["runs"][0]["flags"], ["Drift reported"])
+        self.assertEqual(out["runs"][0]["profile"], "AI · Red hive")
+        self.assertFalse(out["runs"][0]["live"])
+
+    def test_stale_cycle_is_not_zero_honey(self):
+        out = self.feed(
+            (-310, "Starting Macro"),
+            (-305, "Detected Honey: 250000"),
+            (-300, "Gathering: Pine Tree"),
+            (-230, "Gathering Finished"),
+            (-180, "Converting Balloon"),
+            (-115, "Finished Converting Balloon"),
+            (-100, "Travelling To: Pine Tree Field"),
+        )
+        run = out["runs"][0]
+        self.assertFalse(run["verified"])
+        self.assertIsNone(run["gain"])
+
+    def test_invalid_readings(self):
+        report = rr.parse(
+            [
+                {
+                    "title": "Hourly Report",
+                    "fields": [
+                        {
+                            "name": "Buffs",
+                            "value": "Wealth Clock: 6x\nMondo Blessing: 0x\nBubble Bloat: -1x\nComforting: 110%",
+                        }
+                    ],
+                }
+            ]
+        )
+        self.assertEqual(report["buffs"], {"mondo": 0})
+        self.assertFalse(report["nectars"])
+        self.assertIsNone(rr.parse([{"title": "Other"}]))
+
+    def test_discord(self):
+        async def check():
+            im = io.BytesIO()
+            Image.new("RGB", (256, 256), "black").save(im, format="PNG")
+            requests = []
+
+            def handler(req):
+                requests.append(req)
+                if req.url.host == "discord.com":
+                    self.assertEqual(req.headers.get("Authorization"), "Bot fake")
+                    return httpx.Response(
+                        200,
+                        json=[
+                            {
+                                "webhook_id": "123",
+                                "id": "321",
+                                "timestamp": datetime.now(timezone.utc).isoformat(),
+                                "embeds": [
+                                    {
+                                        "title": "[20:00:00] Hourly Report",
+                                        "fields": [
+                                            {
+                                                "name": "Hourly",
+                                                "value": "<:honey:9> **Honey Earned:** 1.21T",
+                                            },
+                                            {
+                                                "name": "Buffs",
+                                                "value": "Wealth Clock: 5x\nBubble Bloat: 5.77x",
+                                            },
+                                            {
+                                                "name": "Nectar",
+                                                "value": "Comforting: 56%",
+                                            },
+                                            {"name": "Planters", "value": "Tacky: 20%"},
+                                        ],
+                                    }
+                                ],
+                                "attachments": [
+                                    {
+                                        "url": "https://other.invalid/attachments/skip.png"
+                                    },
+                                    {
+                                        "url": "https://cdn.discordapp.com/attachments/1/chart.png"
+                                    },
+                                ],
+                            }
+                        ],
+                    )
+                self.assertEqual(req.url.host, "cdn.discordapp.com")
+                self.assertNotIn("Authorization", req.headers)
+                return httpx.Response(200, content=im.getvalue())
+
+            db = await connect(self.path)
+            try:
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(handler)
+                ) as client:
+                    for _ in range(2):
+                        await rr.sync(db, client, self.root, "Main", "1234", "fake")
+                self.assertEqual(len(requests), 3)
+                self.assertEqual(requests[-1].url.params["after"], "321")
+                data = await analytics(db, "Main", "24h", False)
+                self.assertEqual(data["effects"][0]["buffs"]["clock"], 5)
+                self.assertEqual(data["nectars"]["Comforting"], 56)
+                self.assertEqual(len(data["reports"]), 1)
+                images = list((self.root / "uploads" / "Main").glob("*.png"))
+                self.assertEqual(len(images), 1)
+                self.assertEqual(images[0].read_bytes(), im.getvalue())
+            finally:
+                await db.close()
+
+        with patch.dict(os.environ, {"REVO_WEBHOOK_ID_MAIN": ""}):
+            asyncio.run(check())
+        report = self.client.get("/api/gathering/Main").json()["reports"][0]
+        self.assertEqual(report["earned"], 1210000000000)
+        self.assertEqual(report["planters"]["Tacky"], 20)

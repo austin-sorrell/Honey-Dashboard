@@ -1,0 +1,96 @@
+.phone-launch {display:none}
+@media (max-width:780px), (max-width:960px) and (max-height:500px) {
+  .phone-launch {
+    display:grid;position:fixed;inset:0;place-items:center;background:#000;z-index:250;
+  }
+  html,body {overscroll-behavior-x:none;overflow-x:clip}
+  .workspace,.canvas,.view-content,.page-head,.panel {min-width:0;max-width:100%}
+  .shell .workspace .topbar {
+    height:calc(62px + var(--safe-top));padding:var(--safe-top) 16px 0;
+    background:var(--bg);border:0;gap:8px;
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  .shell .workspace:has(.view-hardware) .topbar {background:#000}
+  .shell .topbar .breadcrumbs {min-width:0;gap:0}
+  .shell .topbar .breadcrumbs b {font-size:clamp(16px,4.9vw,21px);line-height:1.1;font-weight:600;letter-spacing:-.4px}
+  .shell .topbar .breadcrumbs svg {display:none}
+  .shell .workspace .topbar .theme-picker {
+    flex:none;border-radius:30px;border:1px solid light-dark(#0001,#ffffff21);
+    background:linear-gradient(145deg,#ffffff0e,transparent),light-dark(#ffffff97,#2c2c3099);
+    box-shadow:0 3px 9px #0001,inset 0 1px #ffffff14;gap:0;
+    -webkit-backdrop-filter:blur(12px) saturate(145%);backdrop-filter:blur(12px) saturate(145%);
+  }
+  .shell .topbar .theme-picker .plain-icon {background:transparent;border-radius:50%;color:var(--ink)}
+  .shell .topbar .theme-picker .plain-icon:active {background:var(--fill)}
+  .topbar .notifications {position:static}
+  .topbar .theme-picker :is(.notice-history,.options) {
+    top:calc(100% + 8px);right:0;left:auto;
+    max-width:calc(100vw - 36px - var(--safe-left) - var(--safe-right));
+    max-height:min(320px,calc(100dvh - var(--safe-top) - var(--dock-space) - 85px));
+    overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+    padding:9px;border-radius:16px;box-shadow:0 8px 30px #0003;
+  }
+  .topbar .notice-history {width:258px}
+  .topbar .beesmas-countdown {width:234px}
+  .topbar .beesmas-countdown strong,.topbar .beesmas-countdown p {display:block;padding:3px 4px;margin:0;font-size:15px}
+  .topbar .notice-history article {padding:8px}
+  .shell .canvas:not(.view-hardware) {padding:12px 16px 22px}
+  .canvas:not(.view-overview,.view-macro-accounts)>.page-head h1 {
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+  }
+  .canvas:not(.view-overview,.view-macro-accounts)>.page-head:not(:has(.selector)) {margin:0}
+  .canvas:not(.view-overview)>.page-head:has(.selector) {display:flex;align-items:center;flex-direction:row;margin-bottom:14px;justify-content:space-between}
+  .canvas>.page-head:has(.selector)::before {content:"Account";font-size:14px;color:var(--muted)}
+  .canvas .page-head>.selector {width:auto;max-width:72%;position:relative}
+  .canvas .page-head>.selector .select-trigger {width:auto;max-width:100%}
+  .canvas .page-head>.selector .popover {right:0;left:auto;max-width:calc(100vw - 40px - var(--safe-left) - var(--safe-right));max-height:50dvh;overflow:auto}
+  .shell .view-macro-accounts .page-head h1 {font-size:0;gap:0}
+  .view-macro-accounts .page-head .heading-icon {display:none}
+  .shell .view-overview .account-tabs {flex-wrap:wrap;gap:6px;overflow:visible}
+  .shell .view-overview .account-tabs button {font-size:12px;padding-inline:8px;gap:5px;max-width:100%}
+  .shell .account-tabs button {overflow-wrap:anywhere}
+  .shell input,.shell select,.shell textarea {font-size:16px}
+  .shell .hardware-header {padding:0 12px 6px}
+  .hardware-header h1 {font-size:18px}
+  .hardware-monitor .hardware-stage {min-height:475px}
+  .hardware-monitor .hw-card {width:41%;padding:7px 8px;gap:2px;overflow-wrap:anywhere}
+  .hardware-monitor .hw-card strong {font-size:18px}
+  .hardware-monitor .hw-card :is(small,em,span),.hardware-monitor .hardware-footer span {font-size:10px;line-height:1.22}
+  .hardware-monitor .hw-card h3 {letter-spacing:.06em;gap:5px;font-size:9px}
+  .hardware-monitor .hw-card[data-component=gpu] {bottom:calc(2% + 97px)}
+  .hardware-monitor .hw-restart-actions {margin-top:3px;gap:4px}
+  .hardware-monitor .hw-restart-actions button {padding:5px 2px;min-height:31px}
+  .hardware-monitor .hardware-footer {padding:4px 12px}
+  @media (prefers-reduced-motion:no-preference) {
+    .phone-dock[data-hidden=false] {animation:dock-arrive .24s ease-out}
+    @keyframes dock-arrive {from {opacity:0;translate:0 9px}}
+    .topbar .theme-picker .plain-icon {transition:scale 140ms ease-out,background-color 140ms ease-out}
+    .topbar .theme-picker .plain-icon:active {scale:.94}
+  }
+}
+@media (max-width:780px), (max-width:960px) and (max-height:500px) {
+  .phone-dock .phone-tabs svg {width:20px;height:20px}
+  .shell .topbar .theme-picker .plain-icon {border-radius:50%}
+  .shell .canvas .page-head .select-trigger {border-radius:16px}
+  .shell .canvas .page-head .selector .popover {border-radius:16px}
+  .shell .canvas .page-head .selector .options button {min-height:44px}
+  .shell .canvas .page-head .selector input {min-width:0}
+  .toast-stack {max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 32px);right:calc(16px + var(--safe-right));overflow-wrap:anywhere}
+  .shell .toast-stack article {padding:8px 10px}
+  @media (prefers-reduced-motion:no-preference) {
+    .phone-tabs [aria-current] svg {animation:tab-select 220ms ease-out}
+    @keyframes tab-select {from {scale:.88} 65% {scale:1.05}}
+  }
+}
+
+/* iOS 27 checks the fixed element's own paint and bounds at the viewport edge.
+   Keep it outside transformed, scrolling and translucent containers. */
+.status-bar-base {display:none}
+@media (display-mode:standalone), (display-mode:fullscreen), (max-width:780px), (max-width:960px) and (max-height:500px) {
+  .status-bar-base {
+    display:block;position:fixed;top:0;left:0;width:100%;
+    height:max(6px,env(safe-area-inset-top,0px));z-index:240;pointer-events:none;
+    background-color:light-dark(#f8f9fa,#18171a);
+  }
+  body:has(.view-hardware,.phone-launch) .status-bar-base {background-color:#000}
+}

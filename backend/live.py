@@ -1,10 +1,14 @@
 """Durable on-demand captures, one outstanding request per account."""
+import asyncio
 import time
-from fastapi import Depends, HTTPException
+import uuid
+from typing import Literal
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import Response
 from storage import connect, rows
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS live_samples(account TEXT,ts INTEGER,key TEXT,value REAL,phase TEXT,PRIMARY KEY(account,ts,key));
 CREATE TABLE IF NOT EXISTS captures (
  id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, requested INTEGER NOT NULL,
  state TEXT NOT NULL, jpeg BLOB, error TEXT
@@ -19,6 +23,8 @@ CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY,value TEXT NOT NUL
 
 def register(router, db_path, edit_db):
     from dashboard_api import Slot
+    from monitor import register_monitor
+    register_monitor(router,db_path)
 
     @router.put("/accounts/{slot}/main")
     async def prefer(slot: Slot, db=Depends(edit_db)):
@@ -58,12 +64,24 @@ def register(router, db_path, edit_db):
             await db.close()
 
     @router.get("/live/{slot}/{capture_id}")
-    async def shot(slot: Slot, capture_id: int):
+    async def shot(slot: Slot, capture_id: int, request: Request, thumb: bool = False):
         db = await connect(db_path)
         try:
             item = await db.execute_fetchall("SELECT jpeg FROM captures WHERE account=? AND id=? AND state='ready'",(slot,capture_id))
             if not item:
                 raise HTTPException(404)
-            return Response(item[0][0],media_type="image/jpeg",headers={"Cache-Control":"private, no-cache"})
+            tag = f'"{slot}-{capture_id}-{int(thumb)}"'
+            headers = {"Cache-Control":"private, no-cache","ETag":tag}
+            if request.headers.get("if-none-match") == tag:
+                return Response(status_code=304,headers=headers)
+            content = item[0][0]
+            if thumb:
+                try:
+                    from previews import thumbnail
+                    from starlette.concurrency import run_in_threadpool
+                    content = await run_in_threadpool(thumbnail, content, capture_id) or content
+                except (ImportError, OSError, ValueError):
+                    pass
+            return Response(content,media_type="image/jpeg",headers=headers)
         finally:
             await db.close()

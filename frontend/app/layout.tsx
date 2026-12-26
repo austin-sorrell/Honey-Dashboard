@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from 'next'
-import '@fontsource/inter/400.css'
-import '@fontsource/inter/500.css'
-import '@fontsource/inter/600.css'
-import '@fontsource/inter/700.css'
-import '@fontsource/jetbrains-mono/400.css'
-import '@fontsource/jetbrains-mono/500.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-sans/latin-700.css'
 import './globals.css'
+import './overview.css'
+import './analytics.css'
+import './graphs.css'
+import './events.css'
+import './profiles.css'
+import './phone.css'
+import './gathering.css'
+import './monitor.css'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -17,11 +23,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Dashboard',
   applicationName: 'Dashboard',
-  other: { 'apple-mobile-web-app-capable': 'yes' },
+  other: { 'mobile-web-app-capable': 'yes', 'apple-mobile-web-app-capable': 'yes' },
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'Dashboard', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },
-  icons: { icon: '/natro.png?v=1.2', apple: { url: '/icon-180.png', sizes: '180x180', type: 'image/png' } },
+  icons: { icon: '/dashboard.png?v=1.2', apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' } },
   description: 'Your Bee Swarm macro telemetry workspace.',
 }
 export default function RootLayout({
@@ -31,7 +37,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><div className="status-bar-base" aria-hidden="true"/>{children}</body>
     </html>
   )
 }

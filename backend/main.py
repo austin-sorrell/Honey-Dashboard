@@ -15,6 +15,7 @@ from uuid import uuid4
 import aiosqlite
 import httpx
 from hardware import system_health
+from hud import valid_hud
 from restart_controls import register_restart_controls
 from session_paths import DATA
 from fastapi import (
@@ -34,6 +35,7 @@ from hourly import Hour
 from dashboard_api import install_routes
 from storage import (
     InactiveAccount,
+    account_states,
     analytics,
     as_of,
     connect,
@@ -46,7 +48,7 @@ from telemetry import ACCOUNTS, parse_payload
 
 ROOT = Path(__file__).resolve().parent
 DB = DATA / "telemetry.sqlite3"
-DEMO = os.getenv("NATRO_DEMO", "0") == "1"
+DEMO = os.getenv("DASHBOARD_DEMO", "0") == "1"
 DEMO_DB = DATA / "sample.sqlite3"
 PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")
 signer = URLSafeTimedSerializer(secrets.token_hex(32))
@@ -67,11 +69,18 @@ async def lifespan(app):
         await populate(DEMO_DB)
     async with httpx.AsyncClient(timeout=12) as client:
         app.state.client = client
-        yield
+        import asyncio
+        from revo_reports import watch
+        task=asyncio.create_task(watch(DB,client,DATA))
+        try:
+            yield
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
 
 
 app = FastAPI(
-    title="Natro Macro Dashboard",
+    title="Dashboard",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -81,7 +90,7 @@ app = FastAPI(
 
 @app.get("/api/session-ready")
 async def session_ready():
-    return {"service": "natro-dashboard"}
+    return {"service": "dashboard"}
 
 
 def authorized(request: Request):
@@ -89,7 +98,7 @@ def authorized(request: Request):
         return
     try:
         if (
-            signer.loads(request.cookies.get("natro_session", ""), max_age=7 * 86400)
+            signer.loads(request.cookies.get("dashboard_session", ""), max_age=7 * 86400)
             == "viewer"
         ):
             return
@@ -117,7 +126,7 @@ async def login(request: Request):
         raise HTTPException(401, "Incorrect password")
     response = JSONResponse({"ok": True})
     response.set_cookie(
-        "natro_session",
+        "dashboard_session",
         signer.dumps("viewer"),
         httponly=True,
         samesite="strict",
@@ -171,11 +180,11 @@ def parse_hour(content):
     try:
         return Hour.model_validate_json(content)
     except ValueError:
-        logger.warning("Invalid natro-hour.json attachment; saving the available report metrics and image.")
+        logger.warning("Invalid dashboard-hour.json attachment; saving the available report metrics and image.")
         return None
 
 
-def parse_natro_multipart(raw, ctype):
+def parse_report_multipart(raw, ctype):
     """Some AHK senders use LF-delimited MIME headers and mix LF and CRLF parts."""
     if "\r" in ctype or "\n" in ctype:
         raise ValueError("Invalid content type")
@@ -189,7 +198,7 @@ def parse_natro_multipart(raw, ctype):
         content = part.get_payload(decode=True)
         if part.get_param("name", header="content-disposition") == "payload_json":
             payload = json.loads(content)
-        elif part.get_filename() == "natro-hour.json":
+        elif part.get_filename() == "dashboard-hour.json":
             detail = parse_hour(content)
         elif part.get_filename() and (ext := image_suffix(content)):
             attached.append((Path(part.get_filename()).name[:180], ext, content))
@@ -219,6 +228,9 @@ async def webhook(
     background: BackgroundTasks,
     account: Literal["Main", "Alt1", "Alt2", "Alt3", "Alt4"] = "Main",
 ):
+    # Explicit opt-in for archived integrations. Do not mix telemetry providers.
+    if os.getenv("DASHBOARD_ALLOW_WEBHOOK") != "1":
+        raise HTTPException(410, "This installation reads local Revolution logs.")
     # Remote submissions through the dashboard proxy use the same viewer gate.
     if request.headers.get("x-forwarded-host"):
         authorized(request)
@@ -236,7 +248,7 @@ async def webhook(
             first_line = raw.lstrip(b"\r\n").partition(b"\n")[0]
             if not first_line.endswith(b"\r"):
                 payload, attached, detail = await run_in_threadpool(
-                    parse_natro_multipart, raw, ctype
+                    parse_report_multipart, raw, ctype
                 )
             else:
 
@@ -251,7 +263,7 @@ async def webhook(
                     for _, v in form.multi_items():
                         if isinstance(v, UploadFile):
                             filedata = await v.read()
-                            if v.filename == "natro-hour.json":
+                            if v.filename == "dashboard-hour.json":
                                 detail = parse_hour(filedata)
                                 continue
                             ext = image_suffix(filedata)
@@ -285,6 +297,9 @@ async def webhook(
     ts = sample_time(payload, received)
     frame = next((item for item in attached if item[0].lower() == "honey.png"), None)
     if frame and "current honey/pollen" in summary.lower():
+        if not await run_in_threadpool(valid_hud, frame[2]):
+            # Acknowledge without refreshing the heartbeat or forwarding a bad crop.
+            return JSONResponse({"id": "1"}) if request.query_params.get("wait") == "true" else Response(status_code=204)
         db = await connect(DB)
         try:
             await db.execute("INSERT OR IGNORE INTO accounts(id,name) VALUES (?,?)", (account, account.replace("Alt", "Alt ")))
@@ -300,7 +315,7 @@ async def webhook(
         destination = os.getenv("DISCORD_WEBHOOK_" + account.upper())
         if destination and request.query_params.get("hud") != "1":
             background.add_task(forward, request.app.state.client, destination, raw, ctype)
-        # Natro expects a numeric Discord message ID so it can refresh this same image.
+        # The legacy adapter expects a numeric Discord message ID so it can refresh this same image.
         return JSONResponse({"id": "1"}) if request.query_params.get("wait") == "true" else Response(status_code=204)
     report = any(
         k
@@ -379,10 +394,16 @@ async def live_readings(source: Source, account: Account = "all"):
         ('clock','live_balance','live_hph','balance','total','hph','session','uptime')""", args)
     accounts = {}
     for row in values:
-        entry = accounts.setdefault(row["account"], {})
+        entry = accounts.setdefault(row["account"], {"id": row["account"]})
         entry[row["name"]] = json.loads(row["value"])
         if row["name"] == "clock":
             entry["as_of"] = row["ts"]
+    if not demo:
+        await db.commit()  # End the WAL read snapshot before writing frame demand.
+        await db.execute(f"""INSERT OR REPLACE INTO hud_demand SELECT a.id,? FROM accounts a
+            LEFT JOIN hud_demand d ON d.account=a.id WHERE {selection} AND (d.seen IS NULL OR d.seen<=?)""",
+            (now,*args,now-4))
+        await db.commit()
     frames = await rows(db, f"""SELECT account,received,version FROM honey_frames
         JOIN accounts a ON a.id=account WHERE {selection} ORDER BY account""", args)
     return JSONResponse({"now": now, "accounts": list(accounts.values()), "frames": frames},
@@ -400,10 +421,14 @@ async def honey_frame(slot: Literal["Main", "Alt1", "Alt2", "Alt3", "Alt4"], sou
 @app.get("/api/analytics", dependencies=[Depends(authorized)])
 async def get_analytics(
     source: Source,
+    brief: bool = False,
     account: Account = "all",
     range: Literal["12h", "24h", "7d", "30d"] = "24h",
 ):
     db, demo = source
+    if brief:
+        return JSONResponse({"accounts": await account_states(db, await as_of(db, demo), brief=True)},
+                            headers={"Cache-Control":"no-store"})
     return JSONResponse(
         await analytics(db, account, range, demo), headers={"Cache-Control": "no-store"}
     )
@@ -430,10 +455,17 @@ async def event_page(
     )
     result = await rows(
         source[0],
-        """SELECT id,ts,account,summary,kind FROM events
+        """SELECT id,ts,account,summary,kind,
+        CASE WHEN length(summary)>=150 OR summary LIKE 'Uptime:%' THEN raw END AS original
+        FROM display_events
         WHERE (?='all' OR account=?) AND ts>=? ORDER BY ts DESC,id DESC LIMIT 51 OFFSET ?""",
         (account, account, start, offset),
     )
+    # Rebuild long summaries for this page only, including older truncated samples.
+    for item in result[:50]:
+        raw = item.pop("original")
+        if raw:
+            _, item["summary"] = parse_payload(json.loads(raw), summary_limit=None)
     return {"items": result[:50], "more": len(result) > 50}
 
 
@@ -456,11 +488,13 @@ async def report_page(
         end = start + 86400
     result = await rows(
         source[0],
-        """SELECT * FROM images WHERE kind='Hourly report' AND (?='all' OR account=?) AND ts>=? AND ts<?
+        """SELECT * FROM images WHERE kind='Hourly report' AND original GLOB 'Revolution-*' AND EXISTS(SELECT 1 FROM events WHERE id=images.event_id AND summary='Revolution hourly report') AND (?='all' OR account=?) AND ts>=? AND ts<?
         ORDER BY ts DESC,id DESC LIMIT 25 OFFSET ?""",
         (account, account, start, end, offset),
     )
-    return {"items": encode_images(result[:24], source[1]), "more": len(result) > 24}
+    from revo_reports import sync_status
+    status = await sync_status(source[0], account) if account!="all" else None
+    return {"items": encode_images(result[:24], source[1]), "more": len(result) > 24, "sync":status}
 
 
 @app.delete("/api/reports/{report_id}", dependencies=[Depends(authorized)])
@@ -495,7 +529,7 @@ async def sample_report():
 
 
 @app.get("/uploads/{account}/{filename}", dependencies=[Depends(authorized)])
-async def get_file(account: str, filename: str):
+async def get_file(account: str, filename: str, request: Request, thumb: bool = False):
     import re
 
     if account not in ACCOUNTS or not re.fullmatch(
@@ -505,13 +539,20 @@ async def get_file(account: str, filename: str):
     path = DATA / "uploads" / account / filename
     if not path.is_file():
         raise HTTPException(404)
-    return FileResponse(
-        path,
-        headers={
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    # Each upload has a unique UUID. Revalidate behind authorization even on cache hits.
+    tag = f'"{filename}-{"small" if thumb else "original"}"'
+    headers = {"Cache-Control": "private, no-cache", "ETag": tag, "X-Content-Type-Options": "nosniff"}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    if thumb:
+        try:
+            from previews import thumbnail
+            preview = await run_in_threadpool(thumbnail, path, filename)
+            if preview:
+                return Response(preview, media_type="image/jpeg", headers=headers)
+        except (ImportError, OSError, ValueError):
+            pass
+    return FileResponse(path, headers=headers)
 
 
 install_routes(app, DB, DATA, authorized, signer)

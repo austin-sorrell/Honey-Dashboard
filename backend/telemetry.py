@@ -17,7 +17,7 @@ LABELS = {
 }
 
 
-def parse_payload(payload):
+def parse_payload(payload, *, summary_limit=160):
     embeds = payload.get("embeds", [])
     if not isinstance(embeds, list):
         embeds = []
@@ -123,7 +123,7 @@ def parse_payload(payload):
         or payload.get("content")
         or result.get("task")
         or "Webhook received"
-    ).strip()[:160]
+    ).strip()[:summary_limit]
     summary = (
         re.sub(r"^[*\s]*\[\d{1,2}:\d{2}(?::\d{2})?\][*\s]*", "", summary)
         .replace("**", "")

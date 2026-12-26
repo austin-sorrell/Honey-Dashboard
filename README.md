@@ -1,36 +1,23 @@
-# Natro Macro Dashboard
+# Dashboard
 
-Natro Macro Dashboard monitors Bee Swarm Simulator accounts running in separate Windows sessions on one PC. It shows which macros are reporting and how much honey each session has earned across the main account and up to four Remote Desktop alts.
+A local Windows dashboard for monitoring Revolution Macro across separate Windows desktops. This independent preview builds on the Bloom dashboard. It reads logs and requests images from the visible Roblox window. It never edits Revolution, sends keys, controls movement or attempts to rejoin Roblox.
 
-<p align="center"><img src="docs/laptop.png" width="96%" alt="The desktop Overview on a black laptop, showing honey, time, sessions, activity and five account statuses" /></p>
+**start.bat** handles setup, automatic release checks and daily startup for each Windows desktop. The honey icon in the notification area opens Dashboard, shows status, changes the linked account or EXE, installs a trusted ZIP and exits the session.
 
-## Account monitoring
+[Windows setup and verification](docs/setup.md) · [iPhone](ios/README.md)
 
-**Overview** shows the current balance alongside honey earned in the active session. The time breakdown separates gathering, converting, planter work, combat and travel. Each account has its own last report time, so a stale feed is visible even when the other accounts are still sending data.
+## Data sources
 
-**Account analytics** track honey per hour, nectar levels, upcoming planter harvests and the in-game honey and pollen bars for a single account. **Fleet Activity** compares accounts over the same time range.
+- Each worker follows one selected folder. A shared SQLite database holds account settings, event history, readings and log positions. Workers store a digest of the selected path in SQLite. The path itself stays in the Windows profile.
+- Session honey is the accumulated positive change in accepted balance readings since observation began. Large discontinuities need confirmation and reset the baseline. This can miss genuine large gains. The hourly rate uses measured active time after the first minute. A pause or a gap over 90 seconds contributes no elapsed time. Log timestamps use the worker’s local Windows time.
+- Graphs displays original Revolution hourly report images imported from each configured Discord channel. No reports are generated from honey samples. The gallery shows the channel sync status.
+- The analytics page requests a window capture at most once per five seconds per viewed account. It checks both game labels and gold text before saving a crop. Different Roblox scaling, hidden windows, minimized sessions and disconnected RDP displays may prevent capture. Live screenshots are separate and requested on demand.
+- My Analytics tracks Kettle cycles, quest runs, profile comparisons, field checks, kills and recognized token pickups. Optional read-only Discord sync imports hourly report images and structured buff, nectar and planter values. Missing data stays unavailable. See [setup](docs/setup.md) for source limits and configuration.
 
-**Graphs** stores the original hourly reports and supports zooming into the backpack and buff timelines. **Event Logs** records disconnects, resets and changes in activity that may explain drops in production. **Live** requests a screenshot from a specific Windows session.
+## Compatibility
 
-## On iPhone
+One active Revolution log and one Roblox window per Windows desktop. Multi-account relay in a single log is unsupported. The initial read covers up to the latest 8 MiB of the newest log. A replaced or truncated file begins fresh observation. Up to 512 KiB is processed per poll. A log rotation may split a running session. Log messages can change between releases.
 
-<p align="center">
-  <img src="docs/overview.png" width="35%" alt="Dashboard for iPhone with the account switcher above Overview" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/graphs.png" width="35%" alt="Graphs on iPhone showing the hourly honey, backpack and buff charts" />
-</p>
-<p align="center"><sub>Overview and Graphs in iOS Simulator with sample accounts. <a href="backend/sample-report.png">View the full sample report</a></sub></p>
+The integration uses public [Revolution releases](https://github.com/nosyliam/revolution-macro/releases), [capture documentation](https://revolutionmacro.com/docs/settings/capture-and-diagnostics/), [hotkey documentation](https://revolutionmacro.com/docs/settings/hotkeys/), [Discord documentation](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/) and log format examples from [Cobalt](https://github.com/WickedSoftworks/cobalt). The release repository did not expose the full application implementation. No macro binaries or private credentials are bundled.
 
-The iPhone client displays the same dashboard in a shared WebKit view. SwiftUI provides the Liquid Glass account switcher and bottom navigation. The account name shares the top bar with notifications and appearance controls. A tap opens the account list. A horizontal drag previews accounts and switches on release. Overview, Analytics, Live and Graphs stay within thumb reach. More opens the remaining pages in a sheet.
-
-The web version runs in Safari or as a Home Screen app. Both the native app and the web version connect to the PC through a private Tailscale network.
-
-## How it works
-
-Each Windows session sends Natro Macro events and reports to a Python collector. It stores readings, event history and images in SQLite. The Next.js interface reads from that database through the collector’s API. The capture helper runs in each Roblox session so it can access the correct window.
-
-The Hardware page combines sensor readings with a 3D model of the host PC. Restarting Roblox or the PC requires a separate PIN and confirmation.
-
-This personal project is tailored to a specific PC, account layout and set of Natro Macro builds. The public repository contains sample data. Credentials and account history stay on the host PC.
-
-[Project history](https://github.com/im-mp3/Natro-Macro-Dashboard/releases) · [Windows notes](docs/setup.md) · [iPhone notes](ios/README.md) · [Natro Macro](https://github.com/NatroTeam/NatroMacro)
+The Windows launcher and real RDP capture require on-device verification. The regression suite uses synthetic logs and HUD images. From the backend directory run `.venv\Scripts\python.exe -m unittest -v`.

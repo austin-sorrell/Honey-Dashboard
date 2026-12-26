@@ -1,5 +1,13 @@
 [
   [
+    "1.7 Test 1",
+    "Revolution Macro support, automatic Windows updates, Live charts and 3D tokens, original hourly graphs, Runs in My Analytics, grouped errors and interactive Beesmas snow."
+  ],
+  [
+    "1.6 Bloom",
+    "Added per-refresh honey readings, stale HUD labels and planter snapshots. Updated Overview and My Analytics, standardized typography and added Beesmas snowfall. Graphs and Live support arrow navigation. Hardware adds pausable telemetry and adaptive rendering. Event Logs show complete status counters and expandable payloads."
+  ],
+  [
     "1.5.23",
     "The iPhone app gives light haptic feedback when switching accounts or pages."
   ],

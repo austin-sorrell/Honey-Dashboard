@@ -5,5 +5,7 @@ httpx>=0.28,<1
 python-multipart>=0.0.20,<1
 python-dotenv>=1.1,<2
 itsdangerous>=2.2,<3
-Pillow>=11.2.1; sys_platform == "win32"
+Pillow>=11.2.1
 psutil>=6,<8
+
+pystray==0.19.5; platform_system == "Windows"

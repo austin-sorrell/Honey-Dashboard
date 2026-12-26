@@ -91,8 +91,8 @@ def install_routes(app, db_path, data_dir, authorized, signer):
             png.extend(chunk)
         if png:
             if (png[:8] != bytes.fromhex("89504e470d0a1a0a") or png[12:16] != b"IHDR"
-                    or png[16:24] != bytes.fromhex("0000006000000060")):
-                raise HTTPException(422, "Expected a 96 by 96 PNG")
+                    or bytes(png[16:24]) not in (bytes.fromhex("0000006000000060"), bytes.fromhex("0000007800000078"))):
+                raise HTTPException(422, "Expected a 96 or 120 pixel square PNG")
             await db.execute("INSERT OR REPLACE INTO avatars VALUES (?,?,?)", (slot, bytes(png), secrets.token_hex(8)))
         else:
             await db.execute("DELETE FROM avatars WHERE account=?", (slot,))
@@ -107,7 +107,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         if not result.rowcount:
             raise HTTPException(404, "Account no longer exists")
         files = await rows(db, "SELECT filename FROM images WHERE account=?", (slot,))
-        for table in ("honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers"):
+        for table in ("honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
             await db.execute(f"DELETE FROM {table} WHERE account=?", (slot,))
         await db.commit()
         for file in files:
@@ -158,7 +158,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
             page = 1
             while True:
                 res = await request.app.state.client.get(
-                    "https://api.github.com/repos/NatroTeam/NatroMacro/releases",
+                    "https://api.github.com/repos/nosyliam/revolution-macro/releases",
                     params={"page": page, "per_page": 100},
                 )
                 res.raise_for_status()
@@ -321,7 +321,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         db = await connect(db_path)
         try:
             events = await rows(db, f"""SELECT 'macro-' || e.id || '-' || e.ts AS key,
-                e.ts,e.received,e.summary,a.name FROM events e JOIN accounts a ON a.id=e.account
+                e.ts,e.received,e.summary,a.name FROM display_events e JOIN accounts a ON a.id=e.account
                 WHERE {NOTICE_FILTER} ORDER BY e.id DESC LIMIT 100""")
             captures = await rows(db, """SELECT 'capture-' || c.account || '-' || c.id AS key,
                 c.requested AS ts, c.requested AS received, coalesce(c.error,'Capture timed out.') AS summary,
@@ -332,6 +332,8 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         finally:
             await db.close()
 
+    from gathering import register_gathering
+    register_gathering(router,db_path,edit_db)
     from live import register
     register(router, db_path, edit_db)
     app.include_router(router)

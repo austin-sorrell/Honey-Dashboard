@@ -1,5 +1,10 @@
 """Windows setup and session manager for the dashboard."""
+
 import hashlib
+import guided
+import time
+import json
+from revo_link import discover, open_revolution, EXE
 import os
 from pathlib import Path
 import queue
@@ -7,34 +12,19 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
-ROOT = Path(__file__).resolve().parents[1]
-from start_session import STATE, launch, listening, wait_ready
+from start_session import ROOT, STATE, launch, listening, wait_ready
+from launcher_ui import Splash
+from services import prepare
 
 URL = "http://localhost:3000"
-BG = "#101824"
+BG = "#0b0c0f"
 FG = "#f4f7fb"
-MUTED = "#aab9c9"
-ACCENT = "#ffcd66"
+MUTED = "#acaeb4"
+ACCENT = "#fafafa"
 SLOTS = ("Main", "Alt1", "Alt2", "Alt3", "Alt4")
-
-
-# Only remove unmodified launchers shipped in the previous download.
-def remove_old_launchers():
-    fingerprints = {
-        "backend/capture.bat": "d52fad5323942bf1b48f034c513c0cc65cddeb70c31e3b078b474f3bd9612d71",
-        "start-session.bat": "58dd1242e2b5b0d9426a84a0f372a391bd696b80bfdcf2abab0c16833ea7e03a",
-        "start-live-capture.bat": "6b26753d64b00280183ae1dc5063cfd72aaf208f66d68cd0ded68843a1894830",
-        "start-dashboard.bat": "f052da852b4e7bf5815f18d71d44afea1676b497e5a8431bc7fbe57e868d7d72",
-        "startsession.bat": "2737824ed900245ed326bee56d95290c9175b24ba840d912fa2807273fa783b4",
-        "Natro Dashboard.pyw": "9eb9e02c66d20ae87d1d0d7c22638c37dcda48e43403bebe094e51e746a7990e",
-    }
-    for name, digest in fingerprints.items():
-        path = ROOT / name
-        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
-            path.unlink()
 
 
 class Wizard:
@@ -44,59 +34,503 @@ class Wizard:
         self.processes = []
         self.busy = False
         self.log = STATE / f"wizard-{os.getpid()}.log"
-        self.setup = "--setup" in sys.argv
-        window.title("Natro Dashboard")
+        self.archive = None
+        self.tray = None
+        self.tray_ready = False
+        self.worker = None
+        self.manual_mode = "--choose-slot" in sys.argv
+        self.setup = True
+        self.running = False
+        window.title("Dashboard")
         window.configure(bg=BG)
-        window.minsize(560, 330)
+        window.withdraw()
+        self.logo = tk.PhotoImage(file=str(ROOT / "frontend/public/icon-192.png"))
+        window.iconphoto(
+            True, self.logo.subsample(6), self.logo.subsample(12), self.logo
+        )
+        if sys.platform == "win32":
+            window.attributes("-toolwindow", True)
+        self.splash = Splash(window)
         panel = tk.Frame(window, bg=BG, padx=32, pady=26)
         panel.pack(fill="both", expand=True)
-        self.label(panel, "NATRO  /  ANALYTICS", 10, ACCENT).pack(anchor="w")
+
         self.heading = self.label(panel, "", 23, FG)
         self.heading.pack(anchor="w", pady=(19, 8))
         self.description = self.label(panel, "", 11, MUTED)
         self.description.pack(anchor="w", fill="x")
-        self.bar = ttk.Progressbar(panel, mode="indeterminate")
-        self.bar.pack(fill="x", pady=22)
+        self.bar = tk.Frame(panel, height=1, bg="#28292c")
+        self.bar.pack(fill="x", pady=20)
         actions = tk.Frame(panel, bg=BG)
         actions.pack(anchor="w")
-        self.primary = tk.Button(actions, bg=ACCENT, fg=BG, relief="flat", padx=16, pady=7)
+        self.primary = tk.Button(
+            actions, bg=ACCENT, fg=BG, relief="flat", padx=16, pady=7
+        )
         self.primary.pack(side="left")
-        self.secondary = ttk.Button(actions)
+        self.secondary = tk.Button(
+            actions, bg="#27282c", fg=FG, relief="flat", padx=16, pady=7
+        )
         self.secondary.pack(side="left", padx=12)
         self.home()
         self.capture_status = ""
         install_key = hashlib.sha256(str(ROOT).casefold().encode()).hexdigest()[:16]
-        self.preference = Path(os.environ["LOCALAPPDATA"]) / "NatroDashboard" / install_key / "capture-slot.txt"
+        self.preference = (
+            Path(os.environ["LOCALAPPDATA"])
+            / "Dashboard"
+            / install_key
+            / "capture-slot.txt"
+        )
+        self.source = self.preference.with_name("revolution-folder.txt")
+        self.folder = (
+            self.source.read_text(encoding="utf-8").strip()
+            if self.source.exists()
+            else ""
+        )
         self.slot = ""
         if self.preference.is_file():
             self.slot = self.preference.read_text(encoding="utf-8").strip()
-        if not self.setup and (self.slot not in SLOTS or "--choose-slot" in sys.argv):
-            self.heading.config(text="Live Capture account")
-            self.description.config(text="Choose the account that runs Roblox in this Windows session.")
-            choice = ttk.Combobox(panel, values=SLOTS, state="readonly", width=12)
-            choice.set(self.slot if self.slot in SLOTS else "Main")
-            choice.pack(before=self.bar, anchor="w", pady=(10, 0))
-
-            def select_slot():
-                self.slot = choice.get()
-                try:
-                    self.preference.parent.mkdir(parents=True, exist_ok=True)
-                    self.preference.write_text(self.slot, encoding="utf-8")
-                except OSError as exc:
-                    messagebox.showerror("Save account", str(exc))
-                    return
-                choice.destroy()
-                self.begin(False)
-
-            self.primary.config(text="Start session", state="normal", command=select_slot)
+        self.exe_file = self.preference.with_name("revolution-exe.txt")
+        self.exe = (
+            self.exe_file.read_text(encoding="utf-8").strip()
+            if self.exe_file.is_file()
+            else ""
+        )
+        self.panel = panel
+        self.watching = False
+        if "--update" in sys.argv:
+            window.after_idle(self.choose_update)
         else:
-            window.after_idle(lambda: self.begin(self.setup))
+            self.begin(True)
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.after(120, self.poll)
 
+    def position(self, loading=False):
+        win = self.window
+        win.withdraw()
+        win.overrideredirect(loading)
+        if loading:
+            width, height = 560, 320
+        else:
+            self.splash.hide()
+            win.update_idletasks()
+            width, height = (
+                max(560, self.panel.winfo_reqwidth()),
+                max(310, self.panel.winfo_reqheight()),
+            )
+        x = max(0, (win.winfo_screenwidth() - width) // 2)
+        y = max(0, (win.winfo_screenheight() - height) // 2)
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        win.deiconify()
+        win.lift()
+
+    def choose_update(self):
+        file = filedialog.askopenfilename(
+            title="Choose a trusted, newer Dashboard ZIP",
+            filetypes=[("Dashboard ZIP", "*.zip")],
+        )
+        if not file:
+            if not self.running:
+                self.window.destroy()
+            return
+        if self.running:
+            if not messagebox.askyesno(
+                "Install update?",
+                "This restarts Dashboard. Exit other Dashboard sessions first. Revolution stays open.",
+            ):
+                return
+            self.stop_owned()
+            self.worker = None
+            self.watching = False
+            self.running = False
+            self.stop_tray()
+        self.archive = Path(file)
+        self.begin(True)
+
+    def start_tray(self):
+        if self.tray and self.tray.poll() is None:
+            self.window.withdraw()
+            return
+        try:
+            with self.log.open("a", encoding="utf-8") as log:
+                proc = subprocess.Popen(
+                    [
+                        str(self.app / "backend/.venv/Scripts/python.exe"),
+                        str(self.app / "backend/tray.py"),
+                    ],
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    text=True,
+                    encoding="utf-8",
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=log,
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                )
+            self.tray = proc
+            self.tray_ready = False
+
+            def check_tray():
+                if self.tray is proc and not self.tray_ready:
+                    self.tray_action(proc, "failed")
+
+            self.window.after(10000, check_tray)
+
+            def read():
+                with proc.stdout:
+                    for line in proc.stdout:
+                        self.events.put(("tray", (proc, line.strip())))
+                self.events.put(("tray", (proc, "failed")))
+
+            threading.Thread(target=read, daemon=True).start()
+        except OSError as exc:
+            self.tray = None
+            self.position()
+            messagebox.showwarning("Tray unavailable", str(exc))
+
+    def stop_tray(self):
+        proc, self.tray = self.tray, None
+        if proc:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+
+    def tray_action(self, proc, cmd):
+        if self.tray is not proc or self.busy:
+            return
+        if cmd == "failed":
+            self.stop_tray()
+            self.position()
+            messagebox.showwarning(
+                "Dashboard",
+                "The tray icon stopped. Dashboard is still running. See View log for details.",
+            )
+        elif cmd == "ready":
+            self.tray_ready = True
+            self.set_title(self.heading.cget("text"))
+            if self.watching:
+                self.window.withdraw()
+                self.splash.hide()
+            else:
+                self.position()
+        elif cmd == "show":
+            self.position()
+            self.window.geometry("560x320")
+            self.splash.show(self.status_line(), 1)
+        elif cmd == "open":
+            webbrowser.open(URL)
+        elif cmd == "log":
+            self.show_log()
+        elif cmd == "quit":
+            self.close(quit_session=True)
+        elif cmd == "update":
+            self.choose_update()
+        elif cmd == "account" and self.running:
+            if self.worker:
+                self.stop_owned(self.worker)
+            self.worker = None
+            self.stop_tray()
+            self.watching = self.running = False
+            self.manual_mode = True
+            self.configure_link()
+
+    def status_line(self):
+        return self.heading.cget("text") + " · " + self.description.cget("text")
+
+    def set_title(self, text):
+        if self.tray:
+            try:
+                self.tray.stdin.write(f"Dashboard · {text}\n")
+                self.tray.stdin.flush()
+            except OSError:
+                pass
+
+    def configure_link(self):
+        self.setup = False
+        if not self.manual_mode and (self.slot not in SLOTS or "--guided" in sys.argv):
+            self.guide()
+            self.position()
+            return
+        if (
+            not self.manual_mode
+            and self.slot in SLOTS
+            and self.folder
+            and Path(self.folder).is_dir()
+            and (not self.exe or Path(self.exe).is_file())
+        ):
+            if self.exe:
+                try:
+                    open_revolution(self.exe)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    messagebox.showwarning("Open Revolution manually", str(exc))
+            self.begin(False)
+            return
+        self.heading.config(text="Connect Revolution")
+        self.description.config(
+            text="Select this desktop’s account. Open Revolution and start gathering so Dashboard can find the active log."
+        )
+        self.link = tk.Frame(self.panel, bg=BG)
+        self.link.pack(before=self.bar, fill="x", pady=(12, 0))
+        self.choice = ttk.Combobox(self.link, values=SLOTS, state="readonly", width=10)
+        self.choice.set(self.slot if self.slot in SLOTS else "Main")
+        self.choice.grid(row=0, column=0, sticky="w")
+        ttk.Button(
+            self.link, text="Choose and open Revolution EXE…", command=self.pick_exe
+        ).grid(row=0, column=1, padx=10)
+        self.auto = tk.BooleanVar(value=bool(self.exe))
+        ttk.Checkbutton(
+            self.link, text="Open Revolution with Dashboard", variable=self.auto
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=8)
+        self.exe_label = self.label(
+            self.link, self.exe or "Already running? Leave the EXE blank.", 10, MUTED
+        )
+        self.exe_label.grid(row=2, column=0, columnspan=2, sticky="w")
+        self.primary.config(text="Find active log", state="normal", command=self.scan)
+        self.secondary.config(
+            text="Choose log folder…", state="normal", command=self.manual
+        )
+
+        self.position()
+
+    def guide(self):
+        self.heading.config(text="Link this desktop")
+        self.description.config(
+            text="Select the account and check the application path before opening Revolution. Copies in Downloads or on the desktop will be kept and copied into your RevolutionMacro folder."
+        )
+        self.link = tk.Frame(self.panel, bg=BG)
+        self.link.pack(before=self.bar, fill="x", pady=(10, 0))
+        self.choice = ttk.Combobox(self.link, values=SLOTS, state="readonly", width=11)
+        self.choice.set(self.slot if self.slot in SLOTS else "Main")
+        self.choice.pack(anchor="w")
+        self.user_home = Path(os.environ["USERPROFILE"])
+        files = [str(p) for p in guided.candidates(self.user_home)]
+        if self.exe and Path(self.exe).is_file() and self.exe not in files:
+            files.insert(0, self.exe)
+        self.paths = ttk.Combobox(self.link, values=files, state="readonly", width=62)
+        self.paths.pack(fill="x", pady=10)
+        if self.exe in files:
+            self.paths.set(self.exe)
+        elif files:
+            self.paths.set(files[0])
+        self.path_label = self.label(self.link, "", 10, MUTED)
+        self.path_label.pack(anchor="w")
+
+        def display(*args):
+            self.path_label.config(
+                text=self.paths.get() or "Select Browse to locate your EXE."
+            )
+
+        self.paths.bind("<<ComboboxSelected>>", display)
+        display()
+        self.auto = tk.BooleanVar(value=True)
+        self.make_link = tk.BooleanVar(value=True)
+        self.auto_check = ttk.Checkbutton(
+            self.link, text="Open Revolution with Dashboard", variable=self.auto
+        )
+        self.auto_check.pack(anchor="w", pady=(10, 2))
+        self.link_check = ttk.Checkbutton(
+            self.link,
+            text="Create a Dashboard desktop shortcut",
+            variable=self.make_link,
+        )
+        self.link_check.pack(anchor="w")
+
+        def browse():
+            path = filedialog.askopenfilename(
+                title="Select your trusted Revolution Macro application",
+                filetypes=[("Revolution Macro", "*.exe")],
+            )
+            if path:
+                self.paths.set(path)
+                display()
+
+        self.primary.config(
+            text="Open and connect", state="normal", command=self.guided_launch
+        )
+        self.secondary.config(text="Browse…", state="normal", command=browse)
+
+        def manual_setup():
+            self.manual_mode = True
+            self.link.destroy()
+            self.configure_link()
+
+        tk.Button(
+            self.link,
+            text="Link an existing log manually",
+            bg=BG,
+            fg=MUTED,
+            relief="flat",
+            command=manual_setup,
+        ).pack(anchor="w")
+
+    def guided_launch(self):
+        try:
+            target = guided.prepare(Path(self.paths.get()), self.user_home)
+            self.exe = str(target)
+            self.paths.set(self.exe)
+            self.path_label.config(text=self.exe)
+            self.since = time.time()
+            open_revolution(self.exe)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            messagebox.showerror("Check Revolution", str(exc))
+            return
+        for control in (self.choice, self.paths, self.auto_check, self.link_check):
+            control.config(state="disabled")
+        self.primary.config(text="Looking for activity…", state="disabled")
+        self.secondary.config(
+            text="Choose log folder…", command=self.manual, state="normal"
+        )
+        self.heading.config(text="Start gathering in Revolution")
+        self.description.config(
+            text="Waiting for fresh activity from "
+            + self.choice.get()
+            + ". This window will open Dashboard when it finds a single active log."
+        )
+        self.position()
+        self.searching = True
+        self.guided_scan()
+
+    def guided_scan(self):
+        if not self.searching:
+            return
+
+        def run():
+            try:
+                result = discover(self.exe)
+                fresh = [
+                    folder
+                    for folder, name in result.items()
+                    if (folder / name).stat().st_mtime >= self.since
+                ]
+            except Exception:
+                fresh = []
+            self.events.put(("guided", fresh))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def pick_exe(self):
+        file = filedialog.askopenfilename(
+            title="Choose the Revolution Macro application you trust",
+            filetypes=[("Revolution Macro", "*.exe")],
+        )
+        if not file:
+            return
+        if not EXE.fullmatch(Path(file).name):
+            messagebox.showerror(
+                "Choose Revolution",
+                "Select RevolutionMacro.exe or a numbered copy such as RevolutionMacro(1).exe.",
+            )
+            return
+        self.exe = file
+        self.exe_label.config(text=file)
+        try:
+            launched = open_revolution(file)
+            self.description.config(
+                text=(
+                    "Revolution opened."
+                    if launched
+                    else "Revolution is already running."
+                )
+                + " Start gathering, then click Find active log."
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            messagebox.showwarning("Open Revolution manually", str(exc))
+
+    def scan(self):
+        self.primary.config(state="disabled")
+        self.secondary.config(state="disabled")
+        self.description.config(
+            text="Checking this desktop for recent Revolution activity…"
+        )
+        exe = self.exe
+
+        def run():
+            try:
+                result = discover(exe)
+            except Exception:
+                result = {}
+            self.events.put(("found", result))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def manual(self):
+        self.picking = True
+        folder = filedialog.askdirectory(
+            title="Select the folder directly containing the current Revolution .log file",
+            mustexist=True,
+            initialdir=self.folder
+            or (str(Path(self.exe).parent) if self.exe else os.environ["LOCALAPPDATA"]),
+        )
+        self.picking = False
+        if folder:
+            self.link_folder(Path(folder))
+
+    def link_folder(self, folder):
+        if self.auto.get() and (not self.exe or not Path(self.exe).is_file()):
+            messagebox.showerror(
+                "Select Revolution", "Choose an EXE or turn off automatic opening."
+            )
+            return
+        if not any(folder.glob("*.log")):
+            messagebox.showerror(
+                "No logs found",
+                "Select the folder directly containing Revolution’s .log files.",
+            )
+            return
+        self.folder = str(folder)
+        self.slot = self.choice.get()
+        try:
+            self.preference.parent.mkdir(parents=True, exist_ok=True)
+            self.source.write_text(self.folder, encoding="utf-8")
+            self.preference.write_text(self.slot, encoding="utf-8")
+            self.exe_file.write_text(
+                self.exe if self.auto.get() else "", encoding="utf-8"
+            )
+        except OSError as exc:
+            messagebox.showerror("Save account", str(exc))
+            return
+        if getattr(self, "searching", False):
+            self.searching = False
+            if self.make_link.get():
+                try:
+                    guided.shortcut(ROOT)
+                except (OSError, subprocess.SubprocessError):
+                    messagebox.showwarning(
+                        "Desktop shortcut unavailable",
+                        "Use start.bat inside the Dashboard folder instead.",
+                    )
+        self.link.destroy()
+        self.manual_mode = False
+        self.home()
+        self.begin(False)
+
+    def read_status(self, worker):
+        pipe = worker.stdout
+        with pipe:
+            for line in pipe:
+                try:
+                    self.events.put(("link", (worker, json.loads(line))))
+                except ValueError:
+                    continue
+        self.events.put(
+            (
+                "link",
+                (
+                    worker,
+                    ["Offline", "Worker exited. Check View log and restart Dashboard."],
+                ),
+            )
+        )
+
     def label(self, parent, value, size, color):
-        return tk.Label(parent, text=value, font=("Segoe UI", size), bg=BG,
-                        fg=color, anchor="w", justify="left", wraplength=485)
+        return tk.Label(
+            parent,
+            text=value,
+            font=("Segoe UI", size),
+            bg=BG,
+            fg=color,
+            anchor="w",
+            justify="left",
+            wraplength=485,
+        )
 
     def home(self):
         self.primary.config(text="Working…", state="disabled")
@@ -104,71 +538,148 @@ class Wizard:
 
     def begin(self, update):
         self.last_update = update
+        if not update:
+            self.watching = False
         self.busy = True
         self.primary.config(state="disabled")
 
-        self.heading.config(text="Setting up your dashboard" if update else "Starting your dashboard")
-        self.description.config(text="Checking dashboard releases…" if update else "Checking the installation…")
-        self.bar.start(12)
+        self.setup = update
+        self.splash.show(
+            "Checking for updates…" if update else "Starting Dashboard…",
+            0.09 if update else 0.76,
+        )
+        if not self.splash.winfo_ismapped():
+            self.position(True)
         threading.Thread(target=self.work, args=(update,), daemon=True).start()
 
     def start_services(self, app, env):
-        hidden = dict(cwd=app, env=env, creationflags=subprocess.CREATE_NO_WINDOW,
-                      stdin=subprocess.DEVNULL)
-        cmd = [env["COMSPEC"], "/d", "/c", r"backend\services.bat" if (app / "backend/services.bat").is_file() else "start-dashboard.bat"]
-        with self.log.open("w", encoding="utf-8") as log:
+        hidden = dict(
+            cwd=app,
+            env=env,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            stdin=subprocess.DEVNULL,
+        )
+        python = app / "backend/.venv/Scripts/python.exe"
+        cmd = [str(python), str(app / "backend/services.py")]
+        with self.log.open("a", encoding="utf-8") as log:
             output = dict(stdout=log, stderr=subprocess.STDOUT)
             if self.setup:
-                self.events.put(("status", "Installing dependencies and building the website. This may take several minutes."))
-                subprocess.run(cmd + ["prepare"], **hidden, **output, check=True)
+
+                def status(text):
+                    self.events.put(("status", text))
+
+                prepare(app, env, log, status)
                 return
-            if (ROOT / "initalize.bat").exists():
-                raise RuntimeError("Run initalize.bat to finish setup, then reopen start.bat.")
-            self.events.put(("status", "Starting the services and checking both dashboard connections…"))
+            self.events.put(("status", "Connecting to Dashboard…"))
+            # Only serve the web UI off this PC when a password has been configured.
+            password = (
+                subprocess.run(
+                    [
+                        str(python),
+                        "-c",
+                        "from dotenv import load_dotenv;import os,sys;load_dotenv(sys.argv[1]);sys.exit(0 if os.getenv('DASHBOARD_PASSWORD') else 1)",
+                        str(ROOT / "backend/.env"),
+                    ],
+                    **hidden,
+                    **output,
+                ).returncode
+                == 0
+            )
+            env["DASHBOARD_LISTEN"] = "0.0.0.0" if password else "127.0.0.1"
             for role, port in (("collector", 8000), ("dashboard", 3000)):
                 if not listening(port):
-                    self.processes.append(subprocess.Popen(cmd + [role], **hidden, **output))
+                    self.processes.append(
+                        subprocess.Popen(cmd + [role], **hidden, **output)
+                    )
             wait_ready()
-            python = app / "backend/.venv/Scripts/python.exe"
-            subprocess.run([str(python), "backend/laptop_link.py"], **hidden, **output, check=True)
+            self.events.put(("status", "Linking this desktop…"))
+            subprocess.run(
+                [str(python), "backend/laptop_link.py"], **hidden, **output, check=True
+            )
 
             # A second Windows session still needs its own worker when the HTTP services already exist.
             try:
                 worker = subprocess.Popen(
-                    [str(python), str(ROOT / "backend/live_capture.py"), self.slot],
-                    **hidden, stdout=subprocess.PIPE, stderr=log, text=True,
+                    [
+                        str(python),
+                        str(app / "backend/live_capture.py"),
+                        self.slot,
+                        self.folder,
+                    ],
+                    **hidden,
+                    stdout=subprocess.PIPE,
+                    stderr=log,
+                    text=True,
                 )
+                self.worker = worker
                 self.processes.append(worker)
-                with worker.stdout as pipe:
-                    status = pipe.readline().strip()
+                status = worker.stdout.readline().strip()
+                self.watching = status == "ready"
+                if not self.watching:
+                    worker.stdout.close()
                 if status in ("ready", "already running"):
-                    self.capture_status = f"Live Capture is ready for {self.slot}."
+                    self.capture_status = f"Monitoring logs for {self.slot}."
+                elif status == "desktop busy":
+                    self.capture_status = "This desktop already has a worker. Close its original window to change slots."
+                elif status == "folder busy":
+                    self.capture_status = (
+                        "This log folder is already linked to another running account."
+                    )
                 elif status == "slot in use":
-                    self.capture_status = f"{self.slot} is assigned to another running session."
+                    self.capture_status = (
+                        f"{self.slot} is assigned to another running session."
+                    )
                 else:
-                    self.capture_status = "Live Capture could not start. Open View log for details."
+                    self.capture_status = (
+                        "Live Capture could not start. Open View log for details."
+                    )
             except OSError as exc:
                 self.capture_status = f"Live Capture could not start: {exc}"
 
-    def stop_owned(self):
+    def stop_owned(self, only=None):
         for proc in self.processes[:]:
+            if only is not None and proc is not only:
+                continue
             if proc.poll() is None:
-                result = subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
-                                        capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                result = subprocess.run(
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    capture_output=True,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
                 if result.returncode and proc.poll() is None:
-                    raise RuntimeError("Windows could not stop a dashboard service. Please retry.")
+                    raise RuntimeError(
+                        "Windows could not stop a dashboard service. Please retry."
+                    )
                 proc.wait(timeout=10)
             self.processes.remove(proc)
 
     def work(self, update):
         try:
-            launch(update, start=self.start_services)
-            if self.setup:
-                remove_old_launchers()
-                (ROOT / "initalize.bat").unlink(missing_ok=True)
+
+            def warn(text):
+                with self.log.open("a", encoding="utf-8") as log:
+                    print(text, file=log)
+
+            self.app = launch(
+                update, start=self.start_services, archive=self.archive, warn=warn
+            )
+            if update:
+                if (
+                    self.preference.exists()
+                    and not self.preference.with_name("shortcut-icon-v1").exists()
+                ):
+                    try:
+                        guided.shortcut(ROOT, existing_only=True)
+                        self.preference.with_name("shortcut-icon-v1").touch()
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        warn(f"Could not update shortcut icon. {exc}")
+                self.archive = None
                 self.events.put(("installed", ""))
             else:
+                worker = self.worker if self.watching else None
                 self.events.put(("ready", ""))
+                if worker:
+                    self.read_status(worker)
         except Exception as exc:
             try:
                 self.stop_owned()
@@ -179,51 +690,173 @@ class Wizard:
     def poll(self):
         while not self.events.empty():
             event, message = self.events.get()
+            if event == "guided":
+                if not self.searching:
+                    continue
+                if getattr(self, "picking", False):
+                    self.window.after(3000, self.guided_scan)
+                elif len(message) == 1:
+                    self.link_folder(message[0])
+                elif len(message) > 1:
+                    self.description.config(
+                        text="More than one log is updating. Choose this account’s log folder to avoid mixing sessions."
+                    )
+                    self.folder = str(message[0])
+                else:
+                    if time.time() - self.since > 60:
+                        self.description.config(
+                            text="Still checking. If Revolution is gathering, choose its active log folder manually."
+                        )
+                    self.window.after(3000, self.guided_scan)
+                continue
+            if event == "found":
+                self.primary.config(state="normal")
+                self.secondary.config(state="normal")
+                if len(message) == 1:
+                    folder, name = next(iter(message.items()))
+                    self.description.config(
+                        text="Found a recent Revolution log. Verify the account and folder."
+                    )
+                    if messagebox.askyesno(
+                        "Connect this account?",
+                        f"Use this log for {self.choice.get()}?\n\n{folder / name}",
+                    ):
+                        self.link_folder(folder)
+                elif message:
+                    self.description.config(
+                        text="Multiple active logs found. Choose this desktop’s log folder manually."
+                    )
+                    self.folder = str(next(iter(message)))
+                else:
+                    self.description.config(
+                        text="No recent log found. Start gathering in Revolution, then retry or choose the log folder manually."
+                    )
+                continue
+            if event == "tray":
+                try:
+                    self.tray_action(*message)
+                except Exception as exc:
+                    messagebox.showerror("Dashboard", str(exc))
+                if getattr(self, "closed", False):
+                    return
+                continue
+            if event == "link":
+                worker, data = message
+                if self.worker is not worker:
+                    continue
+                title = f"{self.slot} · {data[0]}"
+                self.heading.config(text=title)
+                self.set_title(title)
+                self.description.config(text=data[1])
+                if self.tray_ready and self.tray and self.splash.winfo_ismapped():
+                    self.splash.status(self.status_line(), 1)
+                continue
             if event == "status":
-                self.description.config(text=message)
+                progress = {
+                    "Preparing Python…": 0.15,
+                    "Installing Dashboard dependencies…": 0.25,
+                    "Checking website files…": 0.4,
+                    "Installing website dependencies…": 0.5,
+                    "Building the dashboard…": 0.64,
+                    "Connecting to Dashboard…": 0.84,
+                    "Linking this desktop…": 0.94,
+                }
+                self.splash.status(message, progress.get(message, self.splash.target))
                 continue
             self.busy = False
-            self.bar.stop()
             if event == "installed":
-                messagebox.showinfo("Setup complete", "Double-click start.bat to open your dashboard.")
-                self.window.destroy()
-                return
+                self.configure_link()
+                continue
             if event == "ready":
+                self.running = True
+                self.splash.status("Dashboard is ready", 1)
                 webbrowser.open(URL)
-                self.heading.config(text="Your dashboard is ready")
-                self.description.config(text=self.capture_status + " Keep this window open while using the dashboard.")
-                self.primary.config(text="Open dashboard", command=lambda: webbrowser.open(URL), state="normal")
-                self.secondary.config(text="View log", command=self.show_log, state="normal")
+                self.heading.config(
+                    text="Waiting for Revolution"
+                    if self.watching
+                    else "Check connection"
+                )
+                self.description.config(text=self.capture_status)
+                self.primary.config(
+                    text="Open dashboard",
+                    command=lambda: webbrowser.open(URL),
+                    state="normal",
+                )
+                self.secondary.config(
+                    text="View log", command=self.show_log, state="normal"
+                )
+                self.window.after(220, self.start_tray)
             else:
                 self.home()
                 self.heading.config(text="Setup needs attention")
                 self.description.config(text=message)
-                self.primary.config(text="Retry", state="normal", command=lambda: self.begin(self.last_update))
-                self.secondary.config(text="View log", command=self.show_log, state="normal")
-        self.window.after(120, self.poll)
+                self.primary.config(
+                    text="Retry",
+                    state="normal",
+                    command=lambda: self.begin(self.last_update),
+                )
+                self.secondary.config(
+                    text="View log", command=self.show_log, state="normal"
+                )
+                self.position()
+                if self.archive:
+                    self.archive = None
+                    self.primary.config(text="Use installed version")
+        self.window.after(250 if self.running else 100, self.poll)
 
     def show_log(self):
         if self.log.exists():
             subprocess.Popen(["notepad.exe", str(self.log)])
         else:
-            messagebox.showinfo("Setup log", "Setup stopped before the service log was created.")
+            messagebox.showinfo(
+                "Setup log", "Setup stopped before the service log was created."
+            )
 
-    def close(self):
+    def close(self, quit_session=False):
+        if self.running and self.tray and not quit_session:
+            self.window.withdraw()
+            self.splash.hide()
+            return
         if self.busy:
-            messagebox.showinfo("Setup in progress", "Setup is running. You can minimize this window while it finishes.")
+            messagebox.showinfo(
+                "Setup in progress",
+                "Setup is running. You can minimize this window while it finishes.",
+            )
             return
         if self.processes:
-            if not messagebox.askyesno("End session?", "Stop the dashboard services started by this window?"):
+            if not messagebox.askyesno(
+                "End session?", "Stop the dashboard services started by this window?"
+            ):
                 return
             try:
                 self.stop_owned()
             except Exception as exc:
                 messagebox.showerror("End session", str(exc))
                 return
+        self.stop_tray()
+        self.closed = True
         self.window.destroy()
 
 
-if __name__ == "__main__":
+def main():
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.restype = ctypes.c_void_p
+    key = hashlib.sha256(str(ROOT).casefold().encode()).hexdigest()[:16]
+    mutex = kernel.CreateMutexW(None, False, "Local\\Dashboard-" + key)
+    if mutex and ctypes.get_last_error() == 183:
+        if listening(3000):
+            webbrowser.open(URL)
+        else:
+            messagebox.showinfo(
+                "Dashboard", "Dashboard is already starting on this desktop."
+            )
+        sys.exit()
     window = tk.Tk()
     Wizard(window)
     window.mainloop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,91 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+import zipfile
+
+import session_updates as updates
+import start_session
+from services import fingerprint
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(start_session, "STATE", self.root))
+        self.app = self.root / "base"
+        self.new = self.root / "1.7.1"
+
+    def test_offline_launch(self):
+        run = Mock()
+        with patch.object(start_session, "candidate", side_effect=OSError("offline")):
+            result = start_session.prepare_release(self.app, {}, run, warn=Mock())
+        run.assert_called_once_with(self.app, {})
+        self.assertEqual(result, self.app)
+
+    def test_failed_build_preserves_active_release(self):
+        pointer = self.root / "active.txt"
+        pointer.write_text("1.7.0")
+        run = Mock(side_effect=[RuntimeError("Build failed"), None])
+        with patch.object(start_session, "candidate", return_value=self.new):
+            result = start_session.prepare_release(self.app, {}, run, warn=Mock())
+        self.assertEqual(result, self.app)
+        self.assertEqual(pointer.read_text(), "1.7.0")
+
+    def test_switch_after_build(self):
+        pointer = self.root / "active.txt"
+
+        def run(app, env):
+            self.assertFalse(pointer.exists())
+            self.assertEqual(app, self.new)
+
+        with patch.object(start_session, "candidate", return_value=self.new):
+            start_session.prepare_release(self.app, {}, run)
+        self.assertEqual(pointer.read_text(), "1.7.1")
+
+    def test_release_verification(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr(
+                "Dashboard/frontend/package.json",
+                '{"name":"dashboard","version":"1.7.1"}',
+            )
+        data = archive.getvalue()
+        meta = json.dumps(
+            dict(
+                tag_name="v1.7.1",
+                assets=[
+                    dict(
+                        name="Dashboard.zip",
+                        digest="sha256:" + hashlib.sha256(data).hexdigest(),
+                        browser_download_url=f"https://github.com/{updates.DEFAULT_REPO}/releases/download/v1.7.1/Dashboard.zip",
+                    )
+                ],
+            )
+        ).encode()
+        path = self.root / "Dashboard.zip"
+        with patch(
+            "urllib.request.urlopen",
+            side_effect=[io.BytesIO(meta), io.BytesIO(data + b"bad")],
+        ):
+            with self.assertRaises(ValueError):
+                updates.download(updates.DEFAULT_REPO, path, (1, 7, 0))
+        self.assertFalse(path.exists())
+        with patch(
+            "urllib.request.urlopen", side_effect=[io.BytesIO(meta), io.BytesIO(data)]
+        ):
+            self.assertTrue(updates.download(updates.DEFAULT_REPO, path, (1, 7, 0)))
+
+    def test_same_version_source_change_requires_build(self):
+        web = self.root / "frontend"
+        web.mkdir()
+        (web / "page.tsx").write_text("old")
+        before = fingerprint(web)
+        (web / ".next").mkdir()
+        (web / ".next/BUILD_ID").touch()
+        self.assertEqual(before, fingerprint(web))
+        (web / "page.tsx").write_text("new")
+        self.assertNotEqual(before, fingerprint(web))

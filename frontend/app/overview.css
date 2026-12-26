@@ -1,0 +1,82 @@
+/* Shared dark surfaces outside the hardware monitor. */
+.shell:not(:has(.view-hardware)) {
+  font-family: var(--ui);
+  color: var(--ink);
+}
+:root[data-theme=dark] .shell:not(:has(.view-hardware)) {
+  --bg: #18171a;
+  --side: #101013;
+  --panel: #222125;
+  --fill: #302f34;
+  --ink: #f1f0f3;
+  --edge: rgb(255 255 255 / 6%);
+  --muted: #aeabb5;
+  --faint: #85818b;
+}
+.shell:not(:has(.view-hardware)) :is(button, .nav-group h2, .status-card td, .status-card th, .breadcrumbs) {font-family:var(--ui)}
+.shell:not(:has(.view-hardware)) .topbar { background: light-dark(#edefef,#141316); border-color:var(--edge) }
+.shell:not(:has(.view-hardware)) .breadcrumbs b {display:flex;align-items:center;gap:8px;color:var(--ink)}
+.view-overview { font-variant-numeric: tabular-nums }
+.view-overview .view-content {animation:none}
+.view-overview .page-head {display:block;margin-bottom:21px}
+.view-overview .page-head h1 {font-size:clamp(22px,2vw,29px);font-weight:600;letter-spacing:-.7px}
+.view-overview .page-head p {color:var(--muted);font-size:15px;margin-top:5px}
+.view-overview .panel {border:1px solid var(--edge);border-radius:15px;background:var(--panel)}
+.view-overview .account-tabs {background:none;padding:0;gap:9px}
+.shell .view-overview .account-tabs button {
+  display:flex;align-items:center;gap:9px;border-radius:30px;background:light-dark(#00000004,#ffffff08);
+  border:1px solid var(--edge);color:var(--muted);font-size:14px;font-weight:500;padding:7px 14px 7px 9px
+}
+.shell .view-overview .account-tabs button:hover {background:var(--fill);color:var(--ink)}
+.shell .view-overview .account-tabs button[aria-pressed=true] {
+  background:light-dark(#e2e3e6,#37363b);color:var(--ink);border-color:light-dark(#0002,#ffffff32)
+}
+.view-overview :is(.account-picture,.account-initial) {margin:0;width:24px;height:24px}
+.health-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#9998a2;flex:none}
+.health-dot.online {--ping-color:light-dark(#18815b,#75d7a9);background:var(--ping-color)}
+.health-badge {display:inline-flex;align-items:center;gap:7px;font-size:13px;line-height:18px;padding:4px 11px;font-weight:500;border-radius:24px;background:light-dark(#0001,#ffffff0e);color:var(--muted)}
+.health-badge.online {background:#44d79917;color:light-dark(#116447,#83ddb2)}
+.overview-grid {gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+.overview-grid[aria-busy=true] .overview-metric {opacity:.28}
+.overview-metric {display:inline-block;white-space:nowrap}
+.overview-card header {padding:17px 18px 15px}
+.overview-card header>span {font-size:15px;font-weight:500;color:var(--muted)}
+.overview-card strong {font:600 32px/1.24 var(--ui);font-variant-numeric:tabular-nums;color:var(--ink);margin-top:6px;gap:9px}
+.overview-card .stat-lines {font-size:14px;padding:12px 18px 16px}
+.overview-card .stat-lines>div {line-height:1.9;gap:6px}
+.overview-card dd {text-align:right;white-space:nowrap}
+.view-overview .quiet-row {opacity:.44}
+.view-overview .quiet-row :is(dd,.overview-metric) {font-weight:400}
+.status-card .panel-head {padding:19px 22px 15px}
+.status-card h2 {font-size:18px;letter-spacing:-.25px;font-weight:600}
+.status-card small {display:block;margin-top:3px;color:var(--muted);font-size:13px}
+.status-card .subtle-btn {background-color:transparent;color:var(--muted);border:1px solid var(--edge);box-shadow:none}
+.status-card .subtle-btn:hover {color:var(--ink);background-color:var(--fill)}
+.status-card .table-scroll {width:auto;margin:0 22px;overflow:auto}
+.status-card table {margin:0;width:100%;min-width:640px}
+.status-card :is(td,th) {text-align:left;padding:14px 6px;border-color:var(--edge);color:var(--ink);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.status-card :is(td,th):first-child {padding-left:0}
+.status-card :is(td,th):last-child {padding-right:0}
+.status-card :is(td,th):nth-last-child(-n+2){text-align:right}
+.status-card th {font-size:13px;font-weight:500;color:var(--muted)}
+.status-card td:last-child {color:var(--muted)}
+.status-card td button {display:inline-flex;align-items:center;gap:11px;font-weight:500}
+.status-card td :is(.account-picture,.account-initial){width:28px;height:28px}
+.shell .status-card img.game-label-icon {width:22px;height:22px;vertical-align:middle;margin-right:10px}
+@media(max-width:1279px) {
+  .overview-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px) {
+  .overview-grid {grid-template-columns:1fr}
+  .status-card .table-scroll {margin:0 14px}
+  .status-card .panel-head {padding-inline:14px}
+  .view-overview .account-tabs {width:100%;overflow-x:auto}
+}
+/* Shared controls */
+.toast-stack article {cursor:pointer}
+@media(prefers-reduced-motion:no-preference) {
+  .shell .nav-group a,.shell .view-overview button {
+    transition:background-color 150ms ease-out,border-color 150ms ease-out,color 150ms ease-out,transform 120ms ease-out;
+  }
+  .shell .view-overview button:active,.shell .nav-group a:active {transform:scale(.98)}
+}

@@ -37,16 +37,21 @@ def positive(value):
 
 
 def sample():
-    cpu_watts = gpu_watts = measured_watts = None
     memory = psutil.virtual_memory()
     roblox = 0
     for proc in psutil.process_iter(["name", "memory_info"]):
         item = proc.info
         if (item["name"] or "").lower() == "robloxplayerbeta.exe" and item["memory_info"]:
             roblox += item["memory_info"].rss
-    result = dict(cpu_name=platform.processor() or platform.machine(), cpu_pct=psutil.cpu_percent(interval=.2),
+    result = dict(cpu_name=platform.processor() or platform.machine(), cpu_pct=psutil.cpu_percent(interval=.1),
                   cpu_c=None, gpu_name=None, gpu_pct=None, gpu_c=None, ram_total=memory.total,
                   ram_used=memory.total-memory.available, roblox_ram=roblox, uptime=int(time.time()-psutil.boot_time()))
+    return result
+
+
+def sensor_readings():
+    result = {}
+    cpu_watts = gpu_watts = measured_watts = None
     if os.name == "nt":
         import winreg
         try:
@@ -86,6 +91,12 @@ def sample():
                 gpu_watts = positive(row[3])
                 result.update(gpu_name=row[0],gpu_c=number(row[1]),gpu_pct=number(row[2]))
                 break
+    return result, cpu_watts, gpu_watts, measured_watts
+
+
+def with_power(result, sensors):
+    readings, cpu_watts, gpu_watts, measured_watts = sensors
+    result.update(readings)
     # EIA September 2026 Virginia residential average, in dollars per kWh.
     rate = positive(os.getenv("DASHBOARD_ELECTRICITY_RATE")) or 0.1774
     watts = measured_watts
@@ -105,10 +116,28 @@ def sample():
     return result
 
 
-def system_health():
-    global _last, _sample
+# Share slow external sensor probes across clients without blocking the first frame.
+_sensors = ({}, None, None, None)
+_probe = None
+_last_probe = float("-inf")
+
+
+def refresh_sensors():
+    global _sensors
+    readings = sensor_readings()
     with _lock:
-        if not _sample or time.monotonic()-_last >= 8:
+        _sensors = readings
+
+
+def system_health():
+    global _last, _sample, _probe, _last_probe
+    with _lock:
+        now = time.monotonic()
+        if now - _last_probe >= 8 and (_probe is None or not _probe.is_alive()):
+            _last_probe = now
+            _probe = threading.Thread(target=refresh_sensors, daemon=True)
+            _probe.start()
+        if not _sample or now - _last >= .75:
             _sample = sample()
-            _last = time.monotonic()
-        return _sample
+            _last = now
+        return with_power(_sample.copy(), _sensors)

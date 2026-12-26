@@ -290,7 +290,7 @@ export function HourGraphs({
         />
         <p className="table-empty">
           StatMonitor records Pop Star. Other ability activations are
-          unavailable in this Natro report format.
+          unavailable in this report format.
         </p>
       </section>
     </>

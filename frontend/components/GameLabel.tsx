@@ -12,5 +12,7 @@ for(const [label,id] of Object.entries({'planter of plenty':'planterofplenty','b
 for(const key of ['vicious bee','stingers'])assets.set(key,'/items/stinger.png')
 const pattern=new RegExp('\\b('+[...assets.keys()].sort((a,b)=>b.length-a.length).join('|')+')\\b','ig')
 export function GameLabel({text}:{text:string}){
-  return <>{text.split(pattern).map((part,i)=><Fragment key={i}>{i%2===1&&<img className="game-label-icon" src={assets.get(part.toLowerCase())} alt=""/>}{part}</Fragment>)}</>
+  const readable=text.replace(/\b(?:BlueClay|RedClay|HeatTreated|Hydroponic|Tacky|Plastic|Pesticide|Paper|Petal|Festive|Ticket|Candy)Planter\b|\bPlanterOfPlenty\b/gi,
+    name=>name.replace(/([a-z])([A-Z])/g,'$1 $2').replace(' Of ',' of '))
+  return <>{readable.split(pattern).map((part,i)=><Fragment key={i}>{i%2===1&&<img className="game-label-icon" src={assets.get(part.toLowerCase())} alt=""/>}{part}</Fragment>)}</>
 }

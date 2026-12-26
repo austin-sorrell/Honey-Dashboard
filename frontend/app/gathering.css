@@ -1,0 +1,339 @@
+.gr,
+.gr-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.gr {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gr .panel {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 20px;
+  min-width: 0;
+}
+.gr .panel h2,
+.gr-head,
+.gr-row,
+.gr-line,
+.gr-tabs,
+.gr-alert,
+.gr a,
+.gr-file,
+.gr-line b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.gr-head,
+.gr-row {
+  flex-wrap: wrap;
+}
+.gr-head {
+  justify-content: space-between;
+  gap: 12px;
+}
+.gr .panel h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.gr h3 {
+  font-weight: 600;
+  margin: 16px 0 8px;
+}
+.gr a {
+  margin-left: auto;
+  font-size: 13px;
+}
+.gr a:hover {
+  text-decoration: underline;
+}
+.gr small,
+.gr p,
+.gr time {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.gr small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.gr p {
+  font-size: 14px;
+  margin: 13px 0 5px;
+}
+.gr .gr-tabs {
+  padding: 4px;
+  gap: 3px;
+  border-radius: 13px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.gr-tabs button,
+.gr select,
+.gr input:not([type='range'], [type='file']) {
+  padding: 7px 13px;
+  font-size: 14px;
+  border-radius: 9px;
+  transition: background-color 150ms ease-out;
+}
+.gr-tabs button {
+  font-weight: 500;
+  color: var(--muted);
+}
+.gr-tabs button:hover,
+.gr-tabs button[aria-pressed='true'] {
+  background: light-dark(#fff, #333338);
+  color: var(--ink);
+}
+.gr select,
+.gr input {
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  max-width: 100%;
+  min-width: 0;
+}
+.gr select {
+  max-width: 185px;
+  color: var(--ink);
+}
+.gr h2 + select,
+.gr-head + select {
+  margin-top: 14px;
+  max-width: 100%;
+}
+.gr-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 16px;
+  padding-block: 18px;
+}
+.gr-stats b {
+  display: block;
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: -0.6px;
+  font-weight: 600;
+}
+.gr-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.gr-line,
+.gr-run summary {
+  padding: 13px 0;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--edge);
+}
+.gr-line > b {
+  margin-left: auto;
+  justify-content: end;
+  text-align: right;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.gr-line:last-child,
+.gr-run:last-child summary {
+  border-bottom: 0;
+}
+.gr-run summary {
+  display: grid;
+  grid-template-columns: 1fr auto 16px;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+}
+.gr summary,
+.gr-file {
+  cursor: pointer;
+}
+.gr-run summary::-webkit-details-marker {
+  display: none;
+}
+.gr-run summary > div:nth-child(2) {
+  text-align: right;
+}
+.gr summary:hover,
+.gr button.gr-line:hover {
+  background: light-dark(#00000005, #ffffff06);
+}
+.gr-run summary > svg {
+  transition: transform 0.15s ease-out;
+}
+.gr-run[open] summary > svg {
+  transform: rotate(180deg);
+}
+.gr-detail {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.gr-detail form {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.gr-detail label,
+.gr-detail input {
+  min-width: 0;
+  display: block;
+  width: 100%;
+}
+.gr-alert {
+  color: light-dark(#975524, #e7b88c);
+  font-size: 13px;
+  margin-top: 5px;
+}
+.gr-events {
+  max-height: 390px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.gr-events li {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.gr-events time {
+  font-size: 13px;
+}
+.gr progress {
+  width: 30%;
+  height: 6px;
+  accent-color: #75ad9c;
+}
+.gr-file {
+  position: relative;
+  overflow: hidden;
+}
+.gr-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.gr-file:focus-within {
+  outline: 2px solid var(--ink);
+}
+.gr svg[viewBox='0 0 600 360'] {
+  background: var(--bg);
+  border-radius: 12px;
+  width: 100%;
+  margin: 12px 0;
+}
+.gr input[type='range'] {
+  flex: 1;
+  accent-color: var(--ink);
+}
+.gr details:not(.gr-run) {
+  margin-top: 18px;
+}
+.gr code {
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  .gr-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gr-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .gr .panel {
+    padding: 15px;
+  }
+  .gr,
+  .gr-columns,
+  .gr-stack {
+    gap: 12px;
+  }
+  .gr-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .gr-tabs button {
+    flex: 1;
+    padding: 9px 4px;
+  }
+  .gr select,
+  .gr input {
+    font-size: 16px;
+  }
+  .gr select {
+    max-width: 100%;
+  }
+  .gr .gr-row select {
+    flex: 1;
+    min-width: 100px;
+  }
+  .gr small {
+    font-size: 12px;
+  }
+  .gr-run summary {
+    gap: 7px;
+  }
+  .gr-head > .range-switch {
+    margin-left: 0;
+  }
+  .gr .gr-row a {
+    margin-left: 0;
+  }
+  .gr-stats b {
+    font-size: 21px;
+  }
+}
+
+.gr-grid {
+  max-height: 170px;
+  overflow: auto;
+  margin-block: 10px;
+}
+.gr-grid > div {
+  display: grid;
+  grid-template-columns: 49px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  margin: 3px 0;
+}
+.gr-grid button {
+  height: 17px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.gr-grid button:focus-visible,
+.gr-grid button:hover {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+  opacity: 1 !important;
+}
+.gr-grid small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.gr .break-card {padding:14px 18px}
+.break-card summary,.break-row>div {display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none}
+.break-card summary::-webkit-details-marker{display:none}
+.break-card summary>svg:first-child{transform:rotate(-90deg);transition:transform .15s ease-out;color:var(--muted)}
+.break-card details[open]>summary>svg:first-child,.break-card[open]>summary>svg:first-child{transform:none}
+.break-card small{display:block;text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--muted)}
+.break-card strong{display:block;font-size:22px;line-height:1.15}
+.break-card>summary+*{margin-top:13px}
+.break-cols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.break-row summary,.break-row>div{padding:7px 0;font-size:14px}
+.break-row b{margin-left:auto}
+.break-row>div{padding-left:28px;color:var(--muted);cursor:auto}
+@media(max-width:620px){.break-cols{grid-template-columns:100%;gap:12px}}

@@ -1,4 +1,5 @@
 """Select a complete dashboard release; never extract over the user's installation."""
+
 import hashlib
 import json
 import ntpath
@@ -10,12 +11,14 @@ import urllib.request
 import zipfile
 from pathlib import Path, PureWindowsPath
 
+
 def reserved_name(name):
     if hasattr(ntpath, "isreserved"):
         return ntpath.isreserved(name)
     return PureWindowsPath(name).is_reserved()
 
 
+DEFAULT_REPO = "austin-sorrell/Natro-Macro-Dashboard"
 MAX_BYTES = 32 * 1024 * 1024
 
 
@@ -27,40 +30,56 @@ def version(value):
 
 def package_version(folder):
     pkg = json.loads((folder / "frontend/package.json").read_text(encoding="utf-8"))
-    if pkg["name"] != "natro-analytics":
-        raise ValueError("Expected a Natro dashboard package.")
+    if pkg["name"] != "dashboard":
+        raise ValueError("Expected a Dashboard package.")
     return version(pkg["version"])
 
 
 def download(repo, destination, current):
     if not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
-        raise ValueError("Set NATRO_DASHBOARD_RELEASE_REPO to owner/repository.")
-    with urllib.request.urlopen(f"https://api.github.com/repos/{repo}/releases/latest", timeout=5) as response:
+        raise ValueError("Set DASHBOARD_RELEASE_REPO to owner/repository.")
+    endpoint = f"repos/{repo}"
+    if repo == DEFAULT_REPO:
+        endpoint = "repositories/1495390580"
+    with urllib.request.urlopen(
+        f"https://api.github.com/{endpoint}/releases/latest", timeout=4
+    ) as response:
         release = json.load(response)
     if version(release["tag_name"].removeprefix("v")) <= current:
         return False
-    asset = next((a for a in release["assets"] if a["name"] == "natro-analytics.zip"), None)
+    asset = next((a for a in release["assets"] if a["name"] == "Dashboard.zip"), None)
     if not asset or not re.fullmatch(r"sha256:[0-9a-f]{64}", asset.get("digest") or ""):
-        raise ValueError("Release needs a natro-analytics.zip asset with a GitHub SHA-256 digest.")
+        raise ValueError(
+            "Release needs a Dashboard.zip asset with a GitHub SHA-256 digest."
+        )
     url = asset["browser_download_url"]
     if not url.startswith(f"https://github.com/{repo}/releases/download/"):
         raise ValueError("Unexpected update asset URL.")
     with urllib.request.urlopen(url, timeout=15) as res:
         content = res.read(MAX_BYTES + 1)
-    if len(content) > MAX_BYTES or "sha256:" + hashlib.sha256(content).hexdigest() != asset["digest"]:
+    if (
+        len(content) > MAX_BYTES
+        or "sha256:" + hashlib.sha256(content).hexdigest() != asset["digest"]
+    ):
         raise ValueError("Dashboard update verification failed.")
     destination.write_bytes(content)
+    with zipfile.ZipFile(destination) as archive:
+        meta = archive.getinfo("Dashboard/frontend/package.json")
+        if meta.file_size > 65536 or version(
+            json.loads(archive.read(meta))["version"]
+        ) != version(release["tag_name"].removeprefix("v")):
+            raise ValueError("Release version mismatch.")
     return True
 
 
 def stage(archive, releases, current):
     with zipfile.ZipFile(archive) as z:
-        pkg = z.getinfo("natro-analytics/frontend/package.json")
+        pkg = z.getinfo("Dashboard/frontend/package.json")
         if pkg.file_size > 65536:
             raise ValueError("Invalid package metadata.")
         meta = json.loads(z.read(pkg))
         tag = meta["version"]
-        if meta["name"] != "natro-analytics":
+        if meta["name"] != "dashboard":
             raise ValueError("Expected the dashboard ZIP.")
         if version(tag) <= current:
             return None
@@ -77,10 +96,12 @@ def stage(archive, releases, current):
             folder.mkdir()
             for info in z.infolist():
                 parts = info.filename.rstrip("/").split("/")
-                if (parts[0] != "natro-analytics" or any(
-                    not re.fullmatch(r"[a-zA-Z0-9_.-]+", p) or p.endswith(".") or reserved_name(p)
+                if parts[0] != "Dashboard" or any(
+                    not re.fullmatch(r"[a-zA-Z0-9_.-]+", p)
+                    or p.endswith(".")
+                    or reserved_name(p)
                     for p in parts
-                )):
+                ):
                     raise ValueError("Unexpected path inside the dashboard update.")
                 if info.is_dir():
                     continue
@@ -88,7 +109,20 @@ def stage(archive, releases, current):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 with file.open("xb") as out, z.open(info) as src:
                     shutil.copyfileobj(src, out)
-            for required in ("backend/services.bat","backend/main.py","backend/live_capture.py","backend/start_session.py","backend/session_paths.py","frontend/package-lock.json"):
+            for required in (
+                "start.bat",
+                "backend/services.py",
+                "backend/wizard.pyw",
+                "backend/tray.py",
+                "backend/launcher_ui.py",
+                "backend/bootstrap.pyw",
+                "backend/requirements.txt",
+                "backend/main.py",
+                "backend/live_capture.py",
+                "backend/start_session.py",
+                "backend/session_paths.py",
+                "frontend/package-lock.json",
+            ):
                 if not (folder / required).is_file():
                     raise ValueError("Incomplete dashboard update.")
             folder.rename(target)
@@ -97,14 +131,14 @@ def stage(archive, releases, current):
 
 def candidate(root, active):
     updates = root / "updates"
-    archive = updates / "natro-analytics.zip"
+    archive = updates / "Dashboard.zip"
     current = package_version(active)
     releases = root / ".session" / "releases"
     if archive.is_file():
         local = stage(archive, releases, current)
         if local:
             return local
-    repo = os.getenv("NATRO_DASHBOARD_RELEASE_REPO")
+    repo = os.getenv("DASHBOARD_RELEASE_REPO", DEFAULT_REPO)
     if repo:
         with tempfile.TemporaryDirectory() as tmp:
             remote = Path(tmp) / "release.zip"

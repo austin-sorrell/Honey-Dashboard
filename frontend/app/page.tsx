@@ -9,9 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Package,
-  Monitor,
-  Moon,
-  Sun,
   UserRound,
   FileText,
   Images,
@@ -19,16 +16,14 @@ import {
   Camera,
   Link2,
   LoaderCircle,
-  House,
-  Video,
-  Menu,
   PanelLeft,
   Radio,
   Search,
   UsersRound,
   X,
 } from 'lucide-react'
-import { ImageViewer } from '../components/ImageViewer'
+import { AppearanceGlyph } from '../components/AppearanceGlyph'
+import { PhoneDock, selectionTick } from '../components/PhoneDock'
 import { RangePicker } from '../components/Charts'
 import {
   EventLog,
@@ -37,6 +32,7 @@ import {
   MacroAccounts,
 } from '../components/Details'
 import {
+  accounts,
   accountName as defaultName,
   navGroups,
   slug,
@@ -45,26 +41,32 @@ import type {
   AccountState,
   Data,
   Period,
-  Report,
   Scope,
   View,
 } from '../components/model'
 
 import { AccountNames, useAccountName } from '../components/AccountNames'
 import { Releases } from '../components/Releases'
-import { Overview, Analytics } from '../components/SummaryViews'
+import { Overview, Analytics, gathering } from '../components/SummaryViews'
 import { AccountPicture } from '../components/AccountPicture'
-import dashboardPackage from '../package.json'
+import dashboardHistory from '../components/history.json'
+import { Screenshots } from '../components/Screenshots'
 import { Live } from '../components/Live'
 import { Beesmas } from '../components/Beesmas'
 import dynamic from 'next/dynamic'
 import { Modal, Notifications, notify, useWarning } from '../components/Feedback'
+function warmHardware() {
+  void import('../components/Hardware').catch(()=>{})
+  void import('../components/PcScene').catch(()=>{})
+  void import('../components/pcAsset').then(m=>m.pcAsset()).catch(()=>{})
+}
+const AnalyticsRuns = dynamic(() => import('../components/AnalyticsRuns'))
 const Hardware = dynamic(() => import('../components/Hardware'), { ssr: false })
 const phoneTabs = [
-  { view: 'Overview', label: 'Overview', Icon: House },
-  { view: 'My Analytics', label: 'Analytics', Icon: ChartNoAxesColumnIncreasing },
-  { view: 'Live', label: 'Live', Icon: Video },
-  { view: 'Graphs', label: 'Graphs', Icon: Images },
+  { view: 'Overview', label: 'Overview' },
+  { view: 'My Analytics', label: 'Analytics' },
+  { view: 'Live', label: 'Live' },
+  { view: 'Graphs', label: 'Graphs' },
 ] as const
 const icons = {
   Hardware: Cpu,
@@ -74,15 +76,20 @@ const icons = {
   'My Analytics': ChartNoAxesColumnIncreasing,
   'Fleet Activity': Activity,
   Graphs: Images,
-  Live: Camera,
+  Live: Radio,
+  Screenshots: Camera,
   'Event Logs': FileText,
   'Linked Accounts': Link2,
   Resources: Link2,
 }
+const morePages: View[] = [
+  'Screenshots', 'Macro Accounts', 'Fleet Activity', 'Event Logs', 'Hardware',
+  'Linked Accounts', 'Releases', 'Resources',
+]
 function Brand() {
   return (
     <div className="brand">
-      <img src="/natro.png" width={32} height={32} alt="Natro Macro" />
+      <img src="/dashboard.png" width={32} height={32} alt="Dashboard" />
       <strong>Dashboard</strong>
     </div>
   )
@@ -114,6 +121,7 @@ function Selector({
   }
   useEffect(() => {
     if (!open) return
+    if (!navigator.maxTouchPoints && matchMedia('(hover:hover) and (pointer:fine)').matches) ref.current?.querySelector('input')?.focus()
     function outside(e: PointerEvent) {
       if (!ref.current?.contains(e.target as Node)) {
         setOpen(false)
@@ -160,7 +168,6 @@ function Selector({
           <div className="search-field">
             <Search size={15} />
             <input
-              autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
               aria-label="Filter accounts"
@@ -207,10 +214,10 @@ function Empty({ go }: { go: () => void }) {
         <Radio size={26} />
       </span>
       <h2>Nothing here yet</h2>
-      <p>Start Natro Macro and lifetime totals will appear here.</p>
+      <p>Start Revolution Macro and lifetime totals will appear here.</p>
       <button className="subtle-btn" onClick={go}>
         <Link2 size={14} />
-        View webhook URLs
+        Manage accounts
       </button>
     </section>
   )
@@ -291,26 +298,45 @@ export default function Dashboard() {
   }, [])
   const [tick, setTick] = useState(0),
     [collapsed, setCollapsed] = useState(false),
-    [mobile, setMobile] = useState(false),
-    [report, setReport] = useState<Report | null>(null)
+    [mobile, setMobile] = useState(false)
+  const [light, setLight] = useState(false)
   const [theme, setTheme] = useState('dark'),
     [themeOpen, setThemeOpen] = useState(false)
+  const [launching,setLaunching] = useState(true)
+  useEffect(()=>{
+    const timer = setTimeout(()=>setLaunching(false), 3500)
+    return ()=>clearTimeout(timer)
+  },[])
+  useEffect(()=>{
+    if (!launching || !(data || error || locked)) return
+    const timer = setTimeout(()=>setLaunching(false), 350)
+    return ()=>clearTimeout(timer)
+  },[launching,!!data,error,locked])
+  useEffect(()=>{
+    if (!themeOpen) return
+    const outside = (e:PointerEvent) => {
+      if (!(e.target as Element).closest('.theme-picker > .plain-icon, .theme-picker > .options')) setThemeOpen(false)
+    }
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[themeOpen])
   const [profile, setProfile] = useState<{
     configured: boolean
     user: { name: string; username: string; avatar?: string; id?: string } | null
   } | null>(null)
   useEffect(() => {
-    setTheme(localStorage.getItem('natro-theme') || 'dark')
+    setTheme(localStorage.getItem('dashboard-theme') || 'dark')
     document.documentElement.style.setProperty(
       '--sidebar-width',
-      (Number(localStorage.getItem('natro-rail')) || 230) + 'px',
+      (Number(localStorage.getItem('dashboard-rail')) || 230) + 'px',
     )
   }, [])
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)')
     const update = () => {
-      document.documentElement.dataset.theme =
-        theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      const mode = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      document.documentElement.dataset.theme = mode
+      setLight(mode === 'light')
     }
     update()
     media.addEventListener('change', update)
@@ -322,11 +348,11 @@ export default function Dashboard() {
         .then((r) => (r.ok ? r.json() : null))
         .then(setProfile)
         .catch(() => setProfile(null))
-  }, [locked, tick])
+  }, [locked, view === 'Linked Accounts'])
   function resize(px: number) {
     const v = Math.min(390, Math.max(180, px))
     document.documentElement.style.setProperty('--sidebar-width', v + 'px')
-    localStorage.setItem('natro-rail', String(v))
+    localStorage.setItem('dashboard-rail', String(v))
   }
   const accountName = (id: Scope) =>
     data?.accounts.find((a) => a.id === id)?.name ?? defaultName(id)
@@ -341,7 +367,7 @@ export default function Dashboard() {
       const target = navGroups
         .flatMap((g) => g.items)
         .find((v) => slug(v) === window.location.hash.slice(1))
-      setView(target || 'Overview')
+      setView(window.location.hash === '#gathering' ? 'My Analytics' : target || 'Overview')
       setMobile(false)
     }
     fromHash()
@@ -349,14 +375,18 @@ export default function Dashboard() {
     return () => window.removeEventListener('hashchange', fromHash)
   }, [])
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 10000)
-    return () => clearInterval(id)
+    const refresh = () => { if(!document.hidden)setTick(t=>t+1) }
+    const id = setInterval(refresh, 10000)
+    document.addEventListener('visibilitychange',refresh)
+    return () => {clearInterval(id);document.removeEventListener('visibilitychange',refresh)}
   }, [])
+  const brief = !['Overview','My Analytics','Fleet Activity'].includes(view)
+  const requestKey = brief ? 'directory' : scope + '/' + period
   useEffect(() => {
     if (locked) return
-    const controller = new AbortController(),
-      key = scope + '/' + period
-    fetch('/api/analytics?account=' + scope + '&range=' + period, {
+    const controller = new AbortController()
+    const key = requestKey
+    fetch('/api/analytics?account=' + scope + '&range=' + period + (brief?'&brief=1':''), {
       cache: 'no-store',
       signal: controller.signal,
     })
@@ -369,11 +399,7 @@ export default function Dashboard() {
         if (!r.ok) throw Error()
         const fresh = await r.json()
         if (!controller.signal.aborted) {
-          if (
-            scope !== 'all' &&
-            !fresh.accounts.some((a: AccountState) => a.id === scope)
-          )
-            setScope('all')
+          setScope(current=>current==='all'||fresh.accounts.some((a:AccountState)=>a.id===current)?current:'all')
           setData(fresh)
           setDataKey(key)
           setError(false)
@@ -383,22 +409,88 @@ export default function Dashboard() {
         if (!controller.signal.aborted) setError(true)
       })
     return () => controller.abort()
-  }, [scope, period, tick, locked])
+  }, [requestKey, tick, locked])
+  const moreDialog = useRef<HTMLDialogElement>(null)
+  const dismissMore = useCallback((destination?: View) => {
+    const sheet = moreDialog.current
+    if (!sheet || sheet.dataset.closing) return
+    const finish = () => {
+      if (moreDialog.current !== sheet) return
+      if (destination) go(destination)
+      else setMobile(false)
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish()
+    sheet.dataset.closing = 'true'
+    const exit = sheet.animate(
+      [{transform:getComputedStyle(sheet).transform}, {transform:'translateY(100%)'}],
+      {duration:210, easing:'cubic-bezier(.32,0,.68,.46)', fill:'forwards'}
+    )
+    exit.onfinish = exit.oncancel = finish
+  }, [go])
   useEffect(() => {
     if (!mobile) return
-    const close = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobile(false)
+    const dialog = moreDialog.current!
+    dialog.showModal()
+    // Claim only a downward gesture that begins at the top of the scrollable list.
+    let start: Touch | undefined
+    let offset = 0
+    let startedAt = 0
+    const begin = (e: TouchEvent) => {
+      if (dialog.dataset.closing || e.target === dialog || dialog.scrollTop > 0 || e.touches.length !== 1) {
+        reset()
+        return
+      }
+      start = e.touches[0]
+      startedAt = e.timeStamp
     }
-    document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
-  }, [mobile])
+    const reset = () => {
+      start = undefined
+      if (!offset) return
+      offset = 0
+      dialog.style.transform = ''
+      delete dialog.dataset.dragging
+    }
+    const move = (e: TouchEvent) => {
+      if (!start || dialog.dataset.closing) return
+      const dy = e.touches[0].clientY - start.clientY
+      if (!offset) {
+        if (Math.abs(dy) < 5) return
+        if (dy < 0 || dy < Math.abs(e.touches[0].clientX - start.clientX) || !e.cancelable) return reset()
+        dialog.dataset.dragging = 'true'
+      }
+      if (e.cancelable) e.preventDefault()
+      offset = Math.max(1,dy)
+      dialog.style.transform = 'translateY(' + offset + 'px)'
+    }
+    const end = (e: TouchEvent) => {
+      const fast = offset > 32 && offset / Math.max(1,e.timeStamp-startedAt) > 0.55
+      if (offset > Math.min(100,dialog.clientHeight * 0.23) || fast) dismissMore()
+      else reset()
+    }
+    dialog.addEventListener('touchstart',begin,{passive:true})
+    dialog.addEventListener('touchmove',move,{passive:false})
+    dialog.addEventListener('touchend',end)
+    dialog.addEventListener('touchcancel',reset)
+    const compact = matchMedia('(max-width:780px), (max-width:960px) and (max-height:500px)')
+    const resize = () => { if (!compact.matches) setMobile(false) }
+    compact.addEventListener('change',resize)
+    return () => {
+      compact.removeEventListener('change',resize)
+      dialog.removeEventListener('touchstart',begin)
+      dialog.removeEventListener('touchmove',move)
+      dialog.removeEventListener('touchend',end)
+      dialog.removeEventListener('touchcancel',reset)
+      dialog.close()
+    }
+  }, [mobile,dismissMore])
   function select(a: Scope) {
+    if (a !== scope) selectionTick()
     setScope(a)
     setMobile(false)
   }
   useEffect(() => {
     if (
-      (view === 'Overview' || view === 'Graphs' || view === 'Live') &&
+      (view === 'Overview' || view === 'Graphs' || view === 'Live' || view === 'Screenshots') &&
       scope === 'all' &&
       data?.accounts.length
     )
@@ -416,7 +508,7 @@ export default function Dashboard() {
     if (!bridge) return
     const supportsAll = ['My Analytics', 'Fleet Activity', 'Event Logs'].includes(view)
     const slots: { id: Scope; name: string }[] = []
-    if (!locked && data?.accounts.length && (supportsAll || ['Overview', 'Live', 'Graphs'].includes(view))) {
+    if (!locked && data?.accounts.length && (supportsAll || ['Overview', 'Live', 'Screenshots', 'Graphs'].includes(view))) {
       if (supportsAll) slots.push({id: 'all', name: 'All'})
       for (const {id, name} of data.accounts) slots.push({id, name})
     }
@@ -431,7 +523,10 @@ export default function Dashboard() {
   const moreSelected = !phoneTabs.some(tab => tab.view === view)
   const TitleIcon = icons[view]
   const category = navGroups.find((g) => g.items.includes(view))?.name
-  const fresh = dataKey === scope + '/' + period ? data : null
+  const fresh = brief || dataKey === requestKey ? data : null
+  // Keep tabs and card geometry mounted during a scope change.
+  const overview = view === 'Overview' && dataKey !== 'directory' ? (error ? fresh : data) : null
+  const active = overview?.accounts.filter(a => a.health === 'Online' && gathering(a.task)).length
   if (locked)
     return (
       <Login
@@ -446,30 +541,56 @@ export default function Dashboard() {
       <div
         className={
           'shell ' +
-          (collapsed ? 'collapsed ' : '') +
-          (mobile ? 'mobile-open' : '')
+          (collapsed ? 'collapsed ' : '')
         }
       >
+        {launching && <div className="phone-launch" role="status" aria-label="Loading Dashboard">
+          <img src="/apple-touch-icon.png" width="132" height="132" alt="Dashboard" fetchPriority="high"/>
+        </div>}
         {mobile && (
-          <button
-            className="mobile-shade"
-            onClick={() => setMobile(false)}
-            aria-label="Close navigation"
-          />
+          <dialog className="more-sheet" id="more-navigation" aria-labelledby="more-title" ref={moreDialog}
+            onCancel={e=>{e.preventDefault(); dismissMore()}}
+            onClick={e=>{if (e.target===e.currentTarget) dismissMore()}}>
+            <div className="more-body">
+              <header>
+                <h2 id="more-title">More</h2>
+                <button aria-label="Close navigation" onClick={()=>dismissMore()}><X size={19}/></button>
+              </header>
+              <nav aria-label="More pages">
+                {morePages.map(v => {
+                  const Icon = icons[v]
+                  return (
+                    <a key={v} href={'#' + slug(v)} aria-current={view === v ? 'page' : undefined}
+                      onClick={e => {
+                        e.preventDefault()
+                        if (v !== view) selectionTick()
+                        dismissMore(v)
+                      }}>
+                      <Icon size={20} strokeWidth={1.7}/>
+                      {v}
+                      {view === v && <Check size={17}/>}
+                    </a>
+                  )
+                })}
+              </nav>
+              <footer>Dashboard · <span className="web-version">v{dashboardHistory[0][0]}</span><span className="ios-version">iOS v1.0</span></footer>
+            </div>
+          </dialog>
         )}
-        <nav className="phone-tabs" aria-label="Quick navigation">
-          {phoneTabs.map(({view: tab, label, Icon}) => (
+        <PhoneDock>
+          {phoneTabs.map(({view: tab, label}) => {
+            const Icon = icons[tab]
+            return (
             <a key={tab} href={'#' + slug(tab)} aria-current={view === tab ? 'page' : undefined}
-              className={tab === 'Live' ? 'live-tab' : undefined}
-              onClick={event => { event.preventDefault(); go(tab) }}>
+              onClick={event => { event.preventDefault(); if (tab !== view) selectionTick(); go(tab) }}>
               <Icon size={23} strokeWidth={view === tab ? 2.5 : 1.8}/>{label}
             </a>
-          ))}
-          <button aria-expanded={mobile} aria-controls="navigation"
+          )})}
+          <button aria-expanded={mobile} aria-haspopup="dialog" aria-controls={mobile?"more-navigation":undefined}
             aria-current={moreSelected ? 'true' : undefined} onClick={() => setMobile(true)}>
-            <Menu size={23}/>More
+            <PanelLeft size={23}/>More
           </button>
-        </nav>
+        </PhoneDock>
         <aside className="sidebar" id="navigation">
           <div className="brand-row">
             <Brand />
@@ -491,9 +612,12 @@ export default function Dashboard() {
                     <a
                       href={'#' + slug(v)}
                       key={v}
+                      onPointerEnter={v==='Hardware'?warmHardware:undefined}
+                      onFocus={v==='Hardware'?warmHardware:undefined}
                       aria-current={view === v ? 'page' : undefined}
                       onClick={(e) => {
                         e.preventDefault()
+                        if (v !== view && mobile) selectionTick()
                         go(v)
                       }}
                     >
@@ -506,7 +630,7 @@ export default function Dashboard() {
             ))}
           </nav>
           <div className="profile">
-            <small className="dashboard-version">v{dashboardPackage.version}</small>
+            <small className="dashboard-version"><span className="web-version">v{dashboardHistory[0][0]}</span><span className="ios-version">iOS v1.0</span></small>
             <button
               className="profile-btn"
               onClick={() => go('Linked Accounts')}
@@ -562,7 +686,7 @@ export default function Dashboard() {
               <i />
               <span>{category}</span>
               <ChevronRight size={12} />
-              <b>{view}</b>
+              <b>{view === 'Overview' && <LayoutDashboard size={15} aria-hidden="true"/>}{view}</b>
             </div>
             <div className="theme-picker"><Beesmas/><Notifications/>
               <button
@@ -571,11 +695,7 @@ export default function Dashboard() {
                 aria-expanded={themeOpen}
                 onClick={() => setThemeOpen(!themeOpen)}
               >
-                <span className="appearance-glyph" aria-hidden="true">
-                  <Moon size={17} data-active={theme==='dark'}/>
-                  <Sun size={17} data-active={theme==='light'}/>
-                  <Monitor size={17} data-active={theme==='system'}/>
-                </span>
+                <AppearanceGlyph light={light}/>
               </button>
               {themeOpen && (
                 <div className="popover options">
@@ -585,7 +705,7 @@ export default function Dashboard() {
                       aria-pressed={theme === t}
                       onClick={() => {
                         setTheme(t)
-                        localStorage.setItem('natro-theme', t)
+                        localStorage.setItem('dashboard-theme', t)
                         setThemeOpen(false)
                       }}
                     >
@@ -599,9 +719,9 @@ export default function Dashboard() {
           <main className={'canvas view-' + slug(view)}>
             <div className="page-head">
               <h1>
-                <span className="heading-icon">
+                {view !== 'Overview' && <span className="heading-icon">
                   <TitleIcon size={18} />
-                </span>
+                </span>}
                 {view === 'Overview'
                   ? greeting +
                     (scope !== 'all'
@@ -610,19 +730,24 @@ export default function Dashboard() {
                         ? ', ' + profile.user.name
                         : '')
                   : view}
+                {view === 'Macro Accounts' && data && <span className="profile-count">{data.accounts.length} / {accounts.length} profiles</span>}
               </h1>
+              {overview && overview.accounts.length > 0 && (
+                <p>{active} of {overview.accounts.length} {overview.accounts.length === 1 ? 'account' : 'accounts'} actively gathering</p>
+              )}
               {[
                 'My Analytics',
                 'Fleet Activity',
                 'Graphs',
                 'Live',
+                'Screenshots',
                 'Event Logs',
               ].includes(view) && (
                 <Selector
                   scope={scope}
                   states={data?.accounts || []}
                   change={select}
-                  individual={view === 'Graphs' || view === 'Live'}
+                  individual={view === 'Graphs' || view === 'Live' || view === 'Screenshots'}
                 />
               )}
             </div>
@@ -633,27 +758,36 @@ export default function Dashboard() {
                 <button onClick={() => setTick((t) => t + 1)}>Retry</button>
               </div>
             )}
-            {!fresh && !error && (
+            {view === 'Hardware' && <div className="view-content">
+              <Hardware active={data?.accounts.filter(a => a.health === 'Online').length ?? 0}/>
+            </div>}
+            {!fresh && !overview && !error && view !== 'Hardware' && (
               <div className="panel loading">
                 <LoaderCircle size={16} className="spin" />
                 Loading telemetry…
               </div>
             )}
-            {fresh && (
+            {overview && (
               <div className="view-content">
-                {view === 'Overview' && (
-                  <Overview
-                    data={fresh}
-                    scope={scope}
-                    select={select}
-                    manage={() => go('Macro Accounts')}
-                  />
-                )}
+                <Overview
+                  data={overview}
+                  pending={!fresh}
+                  scope={scope}
+                  select={select}
+                  manage={() => go('Macro Accounts')}
+                />
+              </div>
+            )}
+            {fresh && view !== 'Overview' && view !== 'Hardware' && (
+              <div className="view-content">
                 {view === 'My Analytics' &&
                   (fresh.empty ? (
                     <Empty go={() => go('Macro Accounts')} />
                   ) : (
-                    <Analytics data={fresh} scope={scope} />
+                    <>
+                      <Analytics data={fresh} scope={scope} />
+                      <AnalyticsRuns key={scope} scope={scope} accounts={fresh.accounts} tick={tick} period={period} setPeriod={setPeriod}/>
+                    </>
                   ))}
                 {view === 'Macro Accounts' && (
                   <MacroAccounts
@@ -665,7 +799,7 @@ export default function Dashboard() {
                     }}
                   />
                 )}
-                {view === 'Hardware' && <Hardware active={fresh.accounts.filter(a => a.health === 'Online').length}/>}
+
                 {view === 'Releases' && <Releases />}
                 {view === 'Fleet Activity' && (
                   <>
@@ -688,7 +822,9 @@ export default function Dashboard() {
                         ))}
                     </div>
                     <Events
-                      events={fresh.events}
+                      events={fresh.events.map(event=>({...event,summary:event.summary.split(/\r?\n/).filter(
+                        line=>!/^\s*(?:Uptime|Current Honey|Session Honey|Honey\s*\/\s*Hour):\s*[+-]?\d/i.test(line)
+                      ).join('\n').trim()})).filter(event=>event.summary)}
                       title="Activity feed"
                       extra={
                         <RangePicker period={period} onChange={setPeriod} />
@@ -710,8 +846,9 @@ export default function Dashboard() {
                     />
                   </>
                 )}
-                {view === 'Live' && (scope === 'all' ? <p className="table-empty">Connect a macro account to take screenshots.</p> : <Live key={scope} account={scope} />)}
-                {view === 'Graphs' && <Gallery key={scope} scope={scope} refresh={tick} open={setReport}/>}
+                {view === 'Live' && (scope === 'all' ? <Empty go={()=>go('Macro Accounts')}/> : <Live key={scope} account={scope}/>)}
+                {view === 'Screenshots' && (scope === 'all' ? <p className="table-empty">Connect a macro account to take screenshots.</p> : <Screenshots key={scope} account={scope} />)}
+                {view === 'Graphs' && <Gallery key={scope} scope={scope} refresh={tick}/>}
                 {view === 'Resources' && <section className="panel summary-block resource-links">
                   <a href="https://beeswarm.live/" target="_blank" rel="noreferrer">Bee Swarm Live</a>
                   <a href="https://bsstrades.com/" target="_blank" rel="noreferrer">BSS Trades</a>
@@ -762,7 +899,6 @@ export default function Dashboard() {
               setTick(t => t + 1)
             } catch {notify('Could not sign out of Discord.')}
           }}>Sign out</button></footer></Modal>}
-        {report && <ImageViewer image={report} close={() => setReport(null)} />}
       </div>
     </AccountNames.Provider>
   )

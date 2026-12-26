@@ -1,5 +1,7 @@
 'use client'
 import {useEffect,useRef,useState,type RefObject} from 'react'
+import {pcAsset} from './pcAsset'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -49,8 +51,9 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
     let renderer:THREE.WebGLRenderer
     try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'})}
     catch{setUnavailable(true);return}
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25))
     renderer.domElement.setAttribute('aria-label','Rotatable PC model')
+    delete host.dataset.loaded
     host.appendChild(renderer.domElement)
     const scene=new THREE.Scene()
     scene.background=new THREE.Color(0x000000)
@@ -66,12 +69,12 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
       light.position.set(x,y,z);scene.add(light)
     }
     const controller=new AbortController()
-    const loader=new GLTFLoader()
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     async function loadModel(){
       try {
-        const response=await fetch('/models/pc.glb',{signal:controller.signal})
-        if(!response.ok)throw Error()
-        const model=await loader.parseAsync(await response.arrayBuffer(),'/models/')
+        const bytes=await pcAsset()
+        if(controller.signal.aborted)return
+        const model=await loader.parseAsync(bytes,'/models/')
         if(controller.signal.aborted){disposeScene(model.scene);return}
         model.scene.traverse(object=>{
           if(object.name.startsWith('Rotor'))rotors.push(object)
@@ -91,7 +94,9 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
           }
         })
         scene.add(model.scene)
-        host.dataset.loaded='true'
+        await renderer.compileAsync(scene,camera)
+        if(controller.signal.aborted)return
+        host.dataset.loaded='true';dirty=true;schedule()
       }catch{if(!controller.signal.aborted)setUnavailable(true)}
     }
     loadModel()
@@ -100,18 +105,22 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
     controls.enablePan=false;controls.enableDamping=true;controls.minDistance=3.8;controls.maxDistance=9
     controls.minPolarAngle=.3;controls.maxPolarAngle=Math.PI*.56;controls.autoRotateSpeed=.28
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
-    let idleAfter=performance.now()+5000,dragging=false
-    controls.addEventListener('start',()=>{dragging=true})
+    let idleAfter=performance.now()+5000,dragging=false,dirty=true
+    controls.rotateSpeed=.55
+    controls.addEventListener('change',()=>{dirty=true;schedule()})
+    controls.addEventListener('start',()=>{dragging=true;schedule()})
     controls.addEventListener('end',()=>{dragging=false;idleAfter=performance.now()+5000})
     const links=Object.entries(anchors).map(([id,point])=>{
       const node=frame.querySelector<SVGGElement>('[data-leader="'+id+'"]')!
       return {point,label:frame.querySelector<HTMLElement>('[data-component="'+id+'"]')!,line:node.querySelector('polyline')!,dot:node.querySelector('circle')!,left:id==='cpu'||id==='gpu'||id==='psu',x:0,y:0}
     })
+    let tick=0,last=0,visible=true
     let width=1,height=1
     function resize(){
       width=host.clientWidth;height=host.clientHeight
       if(!width||!height)return
-      renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix()
+      renderer.setSize(width,height,false);camera.aspect=width/height
+      dirty=true;schedule()
       camera.zoom=Math.min(1.0,camera.aspect*1.05)
       camera.updateProjectionMatrix()
       const rect=host.getBoundingClientRect()
@@ -120,12 +129,22 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
     const observer=new ResizeObserver(resize)
     observer.observe(host);links.forEach(link=>observer.observe(link.label));resize()
     const projected=new THREE.Vector3()
-    let tick=0,last=0,visible=true
+    let slowFrames=0
     function draw(now:number){
       tick=0
-      if(document.hidden||!visible)return
-      tick=requestAnimationFrame(draw)
-      if(now-last<1000/30)return
+      if(document.hidden||!visible||!host.dataset.loaded)return
+      if(now-last < 1000/(dragging?60:24)-1){schedule();return}
+      if(!motion.matches || dragging)schedule()
+      // Lower only the drawing buffer on devices that repeatedly miss the frame budget.
+      if(!motion.matches && rotors.length && now-last>90)slowFrames++
+      else slowFrames=0
+      if(slowFrames>=4 && renderer.getPixelRatio()>.8){
+        renderer.setPixelRatio(Math.max(.8,renderer.getPixelRatio()-.25))
+        slowFrames=0
+        dirty=true
+      }
+      controls.enableDamping=!motion.matches
+      controls.dampingFactor=.14
       const delta=Math.min(.1,(now-last)/1000);last=now
       controls.autoRotate=!motion.matches&&!dragging&&now>idleAfter
       if(!motion.matches)for(const rotor of rotors){
@@ -133,7 +152,11 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
         else rotor.rotation.y+=delta*10.6
       }
       controls.update(delta)
+      if(!dirty && (motion.matches || !rotors.length))return
       renderer.render(scene,camera)
+      // The fans spin independently. Only move the SVG anchors with the camera.
+      if(!dirty)return
+      dirty=false
       for(const l of links){
         projected.copy(l.point).project(camera)
         const x=(projected.x+1)*width/2,y=(1-projected.y)*height/2
@@ -144,8 +167,10 @@ export function PcScene({stage}:{stage:RefObject<HTMLDivElement|null>}){
     }
     function schedule(){if(!tick&&!document.hidden&&visible)tick=requestAnimationFrame(draw)}
     const intersection=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()})
+    motion.addEventListener('change',schedule)
     intersection.observe(host);document.addEventListener('visibilitychange',schedule);schedule()
     return ()=>{
+      motion.removeEventListener('change',schedule)
       cancelAnimationFrame(tick);observer.disconnect();intersection.disconnect();document.removeEventListener('visibilitychange',schedule)
       controls.dispose()
       controller.abort();disposeScene(scene);renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove()

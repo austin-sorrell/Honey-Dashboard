@@ -1,13 +1,24 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { Download, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react'
 import { useAccountName } from './AccountNames'
 import { stamp, type Account } from './model'
 
 type ImageDetails = { url: string; original: string; account: Account; ts: number; kind: string }
 
-export function ImageViewer({image, close}: {image: ImageDetails; close: () => void}) {
+export function ImageViewer({image: initial, images, close}: {image: ImageDetails; images: ImageDetails[]; close: () => void}) {
+  // Keep the order stable if a new capture arrives while browsing.
+  const [gallery] = useState(() => images.some(item => item.url === initial.url) ? images : [initial, ...images])
+  const [index, setIndex] = useState(() => gallery.findIndex(item => item.url === initial.url))
+  const image = gallery[index]
+  function move(step: number) {
+    if (index + step < 0 || index + step >= gallery.length) return
+    before.current = null
+    setZoomWidth(0)
+    viewport.current?.scrollTo(0, 0)
+    setIndex(i => Math.max(0, Math.min(gallery.length-1, i + step)))
+  }
   const accountName = useAccountName()
   const dialog = useRef<HTMLDialogElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -15,11 +26,26 @@ export function ImageViewer({image, close}: {image: ImageDetails; close: () => v
   const before = useRef<{rect: DOMRect; x: number; y: number} | null>(null)
   const [zoomWidth, setZoomWidth] = useState(0)
 
-  useEffect(() => {
+  const placeholder = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
     const element = dialog.current!
     element.showModal()
     return () => element.close()
   }, [])
+
+  // Reuse the decoded thumbnail on the first paint, even on a slow connection.
+  useLayoutEffect(() => {
+    const canvas = placeholder.current!, img = picture.current!
+    canvas.hidden = true
+    if (img.complete && img.naturalWidth) return
+    const thumbnail = Array.from(document.images).find(item =>
+      item.dataset.original === image.url && item.complete && item.naturalWidth)
+    if (!thumbnail) return
+    canvas.width = thumbnail.naturalWidth
+    canvas.height = thumbnail.naturalHeight
+    canvas.getContext('2d')?.drawImage(thumbnail,0,0)
+    canvas.hidden = false
+  },[image.url])
 
   function toggle(event: MouseEvent<HTMLButtonElement>) {
     const img = picture.current!
@@ -53,17 +79,36 @@ export function ImageViewer({image, close}: {image: ImageDetails; close: () => v
   }, [zoomWidth])
 
   return <dialog ref={dialog} className="image-viewer" aria-label={image.kind}
+    onKeyDown={event => {
+      if (gallery.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        move(event.key === 'ArrowLeft' ? -1 : 1)
+      }
+    }}
     onCancel={close} onClick={e => { if (e.target === dialog.current || e.target === viewport.current) close() }}>
     <div className="viewer-tools">
-      <span>{accountName(image.account)} · {stamp(image.ts)}</span>
+      <span aria-live="polite">{accountName(image.account)} · {stamp(image.ts)}</span>
       <a href={image.url} download={image.original} aria-label="Download image" title="Download image"><Download size={19}/></a>
       <button autoFocus onClick={close} aria-label="Close viewer" title="Close viewer"><X size={21}/></button>
     </div>
     <div ref={viewport} className="viewer-stage">
       <button className="viewer-image" data-zoomed={!!zoomWidth} onClick={toggle}
         aria-label={zoomWidth ? 'Zoom out' : 'Zoom in'} aria-pressed={!!zoomWidth}>
-        <img ref={picture} src={image.url} alt={image.kind} draggable={false} style={zoomWidth ? {width:zoomWidth}:undefined}/>
+        <canvas ref={placeholder} hidden aria-hidden="true"/>
+        {gallery.slice(Math.max(0,index-1),index+2).map(item=>{
+          const current=item===image
+          return <img key={item.url} ref={current?picture:undefined} src={item.url}
+            hidden={!current} alt={current?item.kind:''} draggable={false}
+            fetchPriority={current?'high':'low'} decoding="async"
+            onLoad={event=>{if(event.currentTarget===picture.current && placeholder.current)placeholder.current.hidden=true}}
+            style={current && zoomWidth ? {width:zoomWidth}:undefined}/>
+        })}
       </button>
     </div>
+    {gallery.length > 1 && <>
+      <button className="viewer-step previous" aria-disabled={index===0} aria-label="Previous image" onClick={() => move(-1)}><ChevronLeft/></button>
+      <button className="viewer-step next" aria-disabled={index===gallery.length-1} aria-label="Next image" onClick={() => move(1)}><ChevronRight/></button>
+    </>}
   </dialog>
 }

@@ -34,7 +34,7 @@ def main():
     message = url or (
         "Connect Tailscale on this PC and run start.bat again to get your laptop link."
     )
-    destination = Path(os.getenv("NATRO_INSTALL_ROOT", Path(__file__).resolve().parent.parent)) / "laptop-link.txt"
+    destination = Path(os.getenv("DASHBOARD_INSTALL_ROOT", Path(__file__).resolve().parent.parent)) / "laptop-link.txt"
     destination.write_text(message + "\n", encoding="utf-8")
     print(message)
     print(f"Saved in {destination.name}")

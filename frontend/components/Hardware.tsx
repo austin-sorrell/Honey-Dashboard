@@ -1,8 +1,11 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {Cpu, CircuitBoard, MemoryStick, Power, PlugZap} from 'lucide-react'
-import {PcScene} from './PcScene'
+import dynamic from 'next/dynamic'
+import {pcAsset} from './pcAsset'
 import {Modal,notify} from './Feedback'
+
+const PcScene = dynamic(() => import('./PcScene').then(m=>m.PcScene), {ssr:false})
 
 type Reading = {
   cpu_name:string;gpu_name:string|null;cpu_pct:number|null;gpu_pct:number|null
@@ -17,6 +20,10 @@ function uptime(value:number){
   return minutes>=1440?Math.floor(minutes/1440)+'d '+Math.floor(minutes%1440/60)+'h':Math.floor(minutes/60)+'h '+minutes%60+'m'
 }
 export default function Hardware({active}:{active:number}){
+  useEffect(()=>{void pcAsset().catch(()=>{})},[])
+  const [paused,setPaused]=useState(false)
+  const [activeCount,setActiveCount]=useState(active)
+  useEffect(()=>{if(!paused)setActiveCount(active)},[active,paused])
   const [reading,setReading]=useState<Reading|null>(null),[status,setStatus]=useState('Connecting')
   const [updated,setUpdated]=useState<Date|null>(null)
   const [restart,setRestart]=useState<'roblox'|'pc'|null>(null)
@@ -60,12 +67,14 @@ export default function Hardware({active}:{active:number}){
 
   const stage=useRef<HTMLDivElement>(null)
   useEffect(()=>{
+    if(paused)return
     const controller=new AbortController()
     let timer:ReturnType<typeof setTimeout>
     let fetching=false,failed=false
     async function load(){
       clearTimeout(timer)
       if(document.hidden||fetching)return
+      const start=performance.now()
       fetching=true
       try{
         const response=await fetch('/api/system-health',{cache:'no-store',signal:controller.signal})
@@ -75,11 +84,11 @@ export default function Hardware({active}:{active:number}){
         setReading(value);setStatus('Live');setUpdated(new Date());failed=false
       }catch{
         if(!controller.signal.aborted){setStatus('Offline');if(!failed)notify('Hardware readings unavailable. Retrying…');failed=true}
-      }finally{fetching=false;if(!controller.signal.aborted&&!document.hidden)timer=setTimeout(load,10000)}
+      }finally{fetching=false;if(!controller.signal.aborted&&!document.hidden)timer=setTimeout(load,failed?5000:Math.max(100,1000-(performance.now()-start)))}
     }
     load();document.addEventListener('visibilitychange',load)
     return ()=>{controller.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',load)}
-  },[])
+  },[paused])
   const memPct=reading&&reading.ram_total?100*reading.ram_used/reading.ram_total:null
   const blocks=[
     {id:'cpu',title:'Processor',icon:Cpu,name:reading?.cpu_name,metric:pct(reading?.cpu_pct),unit:'load',detail:fahrenheit(reading?.cpu_c),hot:(reading?.cpu_c??0)>80},
@@ -89,11 +98,15 @@ export default function Hardware({active}:{active:number}){
       name:reading?.power_watts==null?'Awaiting PSU data':reading.power_partial?'Estimate · GPU excluded':reading.power_estimated?'Estimated wall draw':'Measured AC input',
       metric:reading?.power_watts==null?'—':String(Math.round(reading.power_watts)),unit:'W',
       detail:reading?.electricity_per_hour==null?'':`$${reading.electricity_per_hour.toFixed(3)} / hr`,hot:false},
-    {id:'case',title:'System uptime',icon:Power,name:'Corsair 4000D Airflow',metric:reading?uptime(reading.uptime):'—',unit:'',detail:active+' '+(active===1?'account':'accounts')+' active',hot:false},
+    {id:'case',title:'System uptime',icon:Power,name:'Corsair 4000D Airflow',metric:reading?uptime(reading.uptime):'—',unit:'',detail:activeCount+' '+(activeCount===1?'account':'accounts')+' active',hot:false},
   ]
   return <section className="hardware-monitor" aria-label="PC hardware telemetry">
     <header className="hardware-header"><h1>PC</h1>
-      <span className="hw-status"><i className={'status-dot '+(status==='Live'?'online':'')}/>{status}</span></header>
+      <button type="button" className="hw-status" aria-pressed={paused} disabled={!reading}
+        title={paused?'Resume telemetry':'Pause telemetry'} onClick={()=>setPaused(value=>!value)}>
+        <i className={'status-dot '+(!paused&&status==='Live'?'online':'')}/>
+        {paused?'Paused':status==='Live'?'Live · 1s':status}
+      </button></header>
     <div className="hardware-stage" ref={stage}>
       <PcScene stage={stage}/>
       <svg className="leaders" aria-hidden="true">{blocks.map(b=><g key={b.id} data-leader={b.id} className={b.hot?'hot':''}><polyline/><circle r="2.5"/></g>)}</svg>
@@ -101,7 +114,7 @@ export default function Hardware({active}:{active:number}){
         <h3><b.icon size={14}/>{b.title}</h3><strong>{b.metric} <em>{b.unit}</em></strong>
         <span>{b.name||'Sensor unavailable'}</span><small>{b.detail}</small>
         {b.id==='case'&&<div className="hw-restart-actions">
-          <button type="button" onClick={()=>openRestart('roblox')}>Restart Roblox</button>
+
           <button type="button" onClick={()=>openRestart('pc')}>Restart PC</button>
         </div>}
       </div>)}
@@ -110,7 +123,7 @@ export default function Hardware({active}:{active:number}){
       <form className="restart-form" onSubmit={event=>{event.preventDefault();void confirmRestart()}}>
         <p>{restart==='pc'
           ? 'This restarts the Windows host and interrupts all sessions. The dashboard will be offline until it starts again.'
-          : 'This closes Roblox in the dashboard host’s Windows session. Keep Natro Macro running so it can reconnect.'}</p>
+          : 'Use Revolution to manage Roblox.'}</p>
         <label>Restart PIN
           <input autoFocus type="password" inputMode="numeric" autoComplete="off" required
             maxLength={4} pattern="[0-9]{4}" value={pin} disabled={sending}
