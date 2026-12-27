@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 9",
+    "Rebuilt the Hardware PC with top-mounted controls, more detailed components, smoother fans and studio lighting. Fixed clearance around the memory, CPU cooler and graphics card."
+  ],
+  [
     "1.7 Test 8",
     "Drag zoomed images, roll multiple snowballs, and use consistent time controls. Hid internal stall diagnostics and removed the sidebar profile."
   ],

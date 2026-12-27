@@ -1,0 +1,270 @@
+"""4000D Airflow. Dimensions include the bezel, feet and rear thumbscrews."""
+
+import numpy as np
+
+from details import filter_mesh, label, screw
+from geometry import (
+    FRONT,
+    REAR,
+    SIDE,
+    TOP,
+    box,
+    circle,
+    cylinder,
+    panel,
+    plate,
+    rect,
+    tube,
+)
+
+steel = "383b42"
+black = "17191f"
+trim = "4b4e53"
+nickel = "999ba2"
+yellow = "ecc444"
+
+
+def lattice(c, basis, columns, rows, step, t):
+    # Four folded webs per cell. Actual openings reveal the turning intakes.
+    r = step / 2
+    a = 0.043 * step
+    # Solid X struts, plus a fine rim at each cell boundary.
+    for i in range(columns):
+        for j in range(rows):
+            p = (
+                c
+                + basis[:, 0] * (i - (columns - 1) * 0.5) * step
+                + basis[:, 1] * (j - (rows - 1) * 0.5) * step
+            )
+            cross = np.array(
+                [
+                    [-r, -r],
+                    [-r + 2 * a, -r],
+                    [0, -2 * a],
+                    [r - 2 * a, -r],
+                    [r, -r],
+                    [r, -r + 2 * a],
+                    [2 * a, 0],
+                    [r, r - 2 * a],
+                    [r, r],
+                    [r - 2 * a, r],
+                    [0, 2 * a],
+                    [-r + 2 * a, r],
+                    [-r, r],
+                    [-r, r - 2 * a],
+                    [-2 * a, 0],
+                    [-r, -r + 2 * a],
+                ]
+            )
+            plate(p, cross, t, steel, basis=basis)
+    for i in range(columns + 1):
+        box(
+            c + basis[:, 0] * (i - columns * 0.5) * step,
+            (a * 1.55, step * rows, t + 0.04),
+            steel,
+            basis=basis,
+        )
+    for j in range(rows + 1):
+        box(
+            c + basis[:, 1] * (j - rows * 0.5) * step,
+            (step * columns, a * 1.55, t + 0.06),
+            steel,
+            basis=basis,
+        )
+
+
+def front():
+    for z in (5, 225):
+        box((433, 244, z), (40, 444, 10), trim, b=1.1)
+    for y in (28, 461):
+        box((433, y, 115), (40, 10, 211), trim, b=0.85)
+    for y in (47, 438):
+        box((427, y, 115), (28, 20, 180), black, b=1)
+    for z in (35, 195):
+        box((404.5, 243, z), (3.5, 417, 32), black, b=1)
+    for y in (47, 438):
+        box((413, y, 115), (4, 21, 174), black, b=0.6)
+    plate(
+        (446, 244, 115),
+        rect(194, 406, 2),
+        2.4,
+        steel,
+        basis=FRONT,
+        holes=[rect(144, 369)],
+    )
+    for z in (19, 211):
+        box((438, 244, z), (15, 404, 2.5), steel, b=0.45)
+    lattice(np.array([446, 244, 115]), FRONT, 8, 21, 17.5, 0.84)
+    # Folded side returns close the gap around the grille.
+    for z in (44, 186):
+        box((446, 244, z), (2.38, 369, 2.4), steel)
+    # Sail emblem at the lower front.
+    for i in range(3):
+        x = 107 + 4.6 * i
+        plate(
+            (447.5, 50 - i * 0.75, x),
+            [(0, 0), (4, 0), (3.4, 4), (-1, 7 + i * 1.8), (0.65, 3)],
+            0.42,
+            "cfd1d4",
+            "satin",
+            FRONT,
+        )
+    plate(
+        (447.5, 46.5, 115),
+        [(-10, 1), (9, 1), (5, -1.4), (-6, -1.4)],
+        0.4,
+        nickel,
+        "alloy",
+        FRONT,
+    )
+
+
+def roof():
+    box((210, 459, 115), (406, 11, 228), steel, b=1.25)
+    box((188, 465, 121), (306, 1, 168), black, b=0.45)
+    filter_mesh((188, 465.6, 121), 301, 163, pitch=3.8)
+    box((39, 465.7, 121), (8, 0.57, 22), yellow, b=0.2)
+    # Top controls, viewed from the front. +Z is the user's left.
+    x = 383
+    for z, w, h in [(166, 16, 16), (134, 14, 7.5), (111, 9, 4.8), (67, 8, 8)]:
+        box(
+            (x, 464.58, z),
+            (w + 0.9, 0.42, h + 0.95),
+            nickel if z in (111, 134) else black,
+            b=0.15,
+        )
+        box((x, 464.89, z), (w, 0.44, h), "0a0b0e", b=0.15)
+    for z, w in [(166, 14.2), (67, 6.7)]:
+        box((x, 465.36, z), (w, 1.05, w), "494c53", b=0.38)
+    arc = np.linspace(0.56, 2 * np.pi - 0.56, 19)
+    tube(
+        [(x - 3.8 * np.cos(a), 466, 166 + 3.8 * np.sin(a)) for a in arc],
+        0.39,
+        "d3f4ff",
+        "light",
+        5,
+    )
+    box((x - 3, 466, 166), (5, 0.24, 1), "cff2ff", "light")
+    box((x, 465.29, 132.1), (12, 0.53, 1.65), yellow, "polymer")
+    box((x, 465.25, 111), (6, 0.48, 0.91), nickel, "alloy")
+    cylinder((x, 464.91, 89), 4.5, 0.8, nickel, "alloy", TOP)
+    cylinder((x, 465.4, 89), 3.25, 0.44, "090b0c", "polymer", TOP)
+    for z, txt in [(134, "USB"), (111, "C"), (89, "AUX"), (67, "R")]:
+        label(
+            (395, 464.71, z),
+            txt,
+            6 if len(txt) > 1 else 2,
+            2.4,
+            "a4a7ab",
+            FRONT[:, [0, 2, 1]] * [1, -1, 1],
+        )
+
+
+def rear():
+    # Cutouts for the ATX shield, exhaust, horizontal PCIe and vertical slots.
+    vents = [
+        rect(48, 158) + [-60, 103],
+        circle(57, 40) + [34, 122],
+        rect(123, 145) + [-7, -57],
+        rect(37, 128) + [79, -57],
+    ]
+    plate(
+        (8, 243, 115),
+        rect(221, 430),
+        2,
+        steel,
+        basis=REAR,
+        holes=vents + [rect(154, 88) + [0, -173]],
+    )
+    lattice(np.array([6.6, 365, 149]), REAR, 8, 8, 14.1, 1)
+    for z in (88, 209):
+        for y in [314, 404]:
+            box((6.4, y, z), (1.45, 39, 3.8), black, b=0.49)
+            screw((5.2, y + 7, z), 3, REAR)
+    for z in (8, 222):
+        for y in (54, 432):
+            cylinder((4, y, z), 5, 8, "2b2c30", "enamel", REAR, 12, 0.8)
+    for j in range(7):
+        y = 125.5 + 20.32 * j
+        box((7.4, y, 108), (2.8, 19.7, 126), nickel if j in (4, 5) else trim, b=0.55)
+        screw((5.4, y, 171), 3.25, REAR)
+        if j != 5:
+            filter_mesh((5.88, y, 107), 114, 14, REAR, 6)
+    for z in (68, 94, 120, 146):
+        box((5.7, 227, z), (1.2, 9, 20), nickel, "alloy", 0.44)
+        box((4.99, 227, z), (0.48, 5, 15), black)
+        box((4.67, 226, z), (0.25, 1.1, 12), "767677")
+    for z in (185, 204):
+        box((7.1, 186, z), (3, 132, 18.5), trim, b=0.65)
+        filter_mesh((5.4, 186, z), 13, 119, REAR, 5)
+    box((10, 346, 55), (3, 159, 49), "5d6064", "alloy", 0.7)
+    for y, z, w, h, col in [
+        (405, 54, 16, 7, "2a2b2e"),
+        (389, 55, 17, 6, "2e2d2c"),
+        (332, 45, 16, 14, "221b18"),
+    ] + [
+        (y, z, 14, 7, "3262a3" if y != 351 else "1a1b1b")
+        for z in (44, 66)
+        for y in (372, 361, 351, 315)
+    ]:
+        box((8, y, z), (1.6, h + 2, w + 2), nickel, "alloy", 0.3)
+        box((7.1, y, z), (0.45, h, w), black)
+        box((6.8, y - 1.4, z), (0.3, 2.1, w - 2), col)
+    for z, col in zip((42, 55, 68), ("819ab6", "90ad99", "bc808b")):
+        for y in (282, 296):
+            cylinder((7.1, y, z), 4.7, 3.5, col, "satin", REAR)
+            cylinder((5.21, y, z), 3, 0.4, "0a0b0c", "polymer", REAR)
+    # IEC socket, power rocker, PSU grille.
+    box((87, 70, 115), (159, 86, 151), black, b=1)
+    filter_mesh((7.32, 70, 143), 91, 72, REAR, 6)
+    for z in [44, 186]:
+        for y in [32, 108]:
+            screw((6.79, y, z), 3, REAR)
+    for y, h in [(57, 24), (89, 18)]:
+        box((6.4, y, 68), (4, h, 32), trim, b=1)
+    box((3.8, 57, 68), (1.35, 19, 27), "070808", b=0.5)
+    for z in (61, 68, 75):
+        box((3, 57 if z == 68 else 54, z), (0.9, 5.5, 2.1), nickel, "alloy")
+    box((4, 89, 68), (3.5, 14, 25), black, b=0.56)
+    label((2, 89, 68), "I   O", 16, 6, basis=REAR)
+
+
+def build_case():
+    front()
+    rear()
+    roof()
+    box((211, 241, 3), (407, 425, 6), steel, b=1)
+    box((212, 25, 115), (411, 6, 224), steel, b=0.9)
+    for x in (30, 432):
+        for z in (19, 211):
+            box((x, 12.6, z), (42, 23, 38), trim, b=1)
+            box((x, 1.2, z), (36, 2.4, 33), black, b=0.47)
+    box((209, 281, 29), (396, 337, 5), black, b=0.8)
+    # Raised cable cover and grommet behind the DIMMs.
+    box((318, 282, 42), (63, 330, 21), "2b2f36", b=2)
+    box((296, 282, 56), (16, 330, 10), trim, b=1.5)
+    label(
+        (296, 156, 61.2), "CORSAIR", 23, 4.6, "bec0c4", SIDE[:, [1, 0, 2]] * [1, -1, 1]
+    )
+    box((296, 134, 61.3), (7, 0.95, 0.6), yellow)
+    for y in (306, 395):
+        box((271, y, 33), (23, 69, 2), "0b0d0f", "polymer", 0.86)
+    # Window frame and folded shroud.
+    for x in [16, 405]:
+        box((x, 241, 219), (13, 426, 9), black, b=0.97)
+    for y in [34, 448]:
+        box((211, y, 219), (388, 12, 10), black, b=0.95)
+    box((191, 71, 219), (359, 86, 3.2), steel, b=0.95)
+    box((192, 112.4, 125), (360, 3.1, 186), steel, b=1.1)
+    box((370, 71, 125), (3, 86, 185), steel, b=1)
+    filter_mesh((100, 114.1, 133), 141, 135, pitch=6)
+    for x in (208, 292):
+        box((x, 114.3, 141), (60, 0.65, 18), black, b=0.3)
+    for z in (61, 205):
+        for x in (42, 155, 349):
+            screw((x, 114.6, z), 2.6, TOP)
+    for y in (36, 446):
+        box((211, y, 226), (407, 18, 4), "101115", b=0.55)
+    for x in (16, 406):
+        box((x, 241, 226), (17, 392, 4), "101115", b=0.55)
+    panel((211, 241, 229), (407, 428), "ffffff", "glass")
