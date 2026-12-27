@@ -18,7 +18,7 @@ def reserved_name(name):
     return PureWindowsPath(name).is_reserved()
 
 
-DEFAULT_REPO = "austin-sorrell/Natro-Macro-Dashboard"
+DEFAULT_REPO = "austin-sorrell/Honey-Dashboard"
 MAX_BYTES = 32 * 1024 * 1024
 
 
