@@ -1,7 +1,5 @@
-## Dashboard v1.7 Test 6
+## Dashboard v1.7 Test 7
 
-Open **Macro Accounts → Discord** on the host, enter the bot token and channel ID, then choose **Test & save**. User ID is optional. Configure all RDP profiles from the same dashboard, using a distinct channel per profile.
-
-Dashboard verifies access before saving, protects credentials under the host Windows user, and refreshes report sync automatically. Disconnect keeps imported reports.
+The Revolution Macro tab in Releases now shows the latest stable build, Windows, Mac and Linux downloads, file sizes, a Windows SHA-256 copy button, installation guide and release notes. On phones the notes appear below the downloads. The version history keeps search and sorting with three columns for version, title and date.
 
 Exit Dashboard on the alts first, then the host. Run start.bat on the host first to update.
