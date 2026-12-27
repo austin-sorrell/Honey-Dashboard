@@ -13,6 +13,7 @@ from itsdangerous import BadSignature
 from pydantic import BaseModel, Field
 from storage import NOTICE_FILTER, connect, rows
 from telemetry import ACCOUNTS
+from macro_releases import stable_releases
 
 Slot = Literal["Main", "Alt1", "Alt2", "Alt3", "Alt4"]
 
@@ -167,27 +168,11 @@ def install_routes(app, db_path, data_dir, authorized, signer):
                     params={"page": page, "per_page": 100},
                 )
                 res.raise_for_status()
-                for release in res.json():
-                    if not release["draft"]:
-                        items.append(
-                            {
-                                **{
-                                    k: release[k]
-                                    for k in (
-                                        "tag_name",
-                                        "name",
-                                        "html_url",
-                                        "published_at",
-                                        "prerelease",
-                                    )
-                                },
-                                "files": len(release["assets"]),
-                            }
-                        )
+                items.extend(res.json())
                 if "next" not in res.links:
                     break
                 page += 1
-            items.sort(key=lambda r: r["published_at"], reverse=True)
+            items = stable_releases(items)
             cached.update(at=now, items=items)
             return {"items": items}
         except httpx.HTTPError:
