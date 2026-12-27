@@ -46,7 +46,7 @@ class Wizard:
         window.title("Dashboard")
         window.configure(bg=BG)
         window.withdraw()
-        self.logo = tk.PhotoImage(file=str(ROOT / "frontend/public/icon-192.png"))
+        self.logo = tk.PhotoImage(file=str(Path(__file__).resolve().parents[1] / "frontend/public/icon-192.png"))
         window.iconphoto(
             True, self.logo.subsample(6), self.logo.subsample(12), self.logo
         )
@@ -508,7 +508,7 @@ class Wizard:
             self.searching = False
             if self.make_link.get():
                 try:
-                    guided.shortcut(ROOT)
+                    guided.shortcut(ROOT, app=self.app)
                 except (OSError, subprocess.SubprocessError):
                     messagebox.showwarning(
                         "Desktop shortcut unavailable",
@@ -684,11 +684,11 @@ class Wizard:
             if update:
                 if (
                     self.preference.exists()
-                    and not self.preference.with_name("shortcut-icon-v1").exists()
+                    and not self.preference.with_name("shortcut-icon-white-v2").exists()
                 ):
                     try:
-                        guided.shortcut(ROOT, existing_only=True)
-                        self.preference.with_name("shortcut-icon-v1").touch()
+                        guided.shortcut(ROOT, existing_only=True, app=self.app)
+                        self.preference.with_name("shortcut-icon-white-v2").touch()
                     except (OSError, subprocess.SubprocessError) as exc:
                         warn(f"Could not update shortcut icon. {exc}")
                 self.archive = None

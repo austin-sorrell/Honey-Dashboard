@@ -53,23 +53,28 @@ def prepare(source, home):
     return target
 
 
-def shortcut(root, existing_only=False):
+def shortcut(root, existing_only=False, *, app=None):
     # WScript resolves the redirected Desktop as well as the standard location.
     command = """
     $ErrorActionPreference = 'Stop'
     $shell = New-Object -ComObject WScript.Shell
-    $path = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Dashboard.lnk'
-    $link = $shell.CreateShortcut($path)
-    if (Test-Path -LiteralPath $path) {
-        if ($link.TargetPath -eq $env:DASHBOARD_START) {$link.IconLocation = $env:DASHBOARD_ICON; $link.Save(); exit 0}
-        $path = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Dashboard - Revolution.lnk'
-        $link = $shell.CreateShortcut($path)
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    $free = $null
+    $found = $false
+    foreach ($name in @('Dashboard.lnk', 'Dashboard - Revolution.lnk')) {
+        $path = Join-Path $desktop $name
         if (Test-Path -LiteralPath $path) {
-            if ($link.TargetPath -eq $env:DASHBOARD_START) {$link.IconLocation = $env:DASHBOARD_ICON; $link.Save(); exit 0}
-            exit 2
-        }
+            $link = $shell.CreateShortcut($path)
+            if ($link.TargetPath -eq $env:DASHBOARD_START) {
+                $link.IconLocation = $env:DASHBOARD_ICON
+                $link.Save()
+                $found = $true
+            }
+        } elseif (!$free) { $free = $path }
     }
-    if ($env:DASHBOARD_EXISTING_ONLY -eq "1") {exit 0}
+    if ($found -or $env:DASHBOARD_EXISTING_ONLY -eq "1") {exit 0}
+    if (!$free) {exit 2}
+    $link = $shell.CreateShortcut($free)
     $link.TargetPath = $env:DASHBOARD_START
     $link.IconLocation = $env:DASHBOARD_ICON
     $link.WorkingDirectory = $env:DASHBOARD_DIR
@@ -93,6 +98,6 @@ def shortcut(root, existing_only=False):
             "DASHBOARD_START": str(root / "start.bat"),
             "DASHBOARD_DIR": str(root),
             "DASHBOARD_EXISTING_ONLY": "1" if existing_only else "0",
-            "DASHBOARD_ICON": str(root / "backend/dashboard.ico"),
+            "DASHBOARD_ICON": str((app or root) / "backend/dashboard.ico"),
         },
     )

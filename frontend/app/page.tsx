@@ -88,7 +88,7 @@ const morePages: View[] = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/dashboard.png" width={32} height={32} alt="Dashboard" />
+      <img src="/dashboard.png?v=white1" width={32} height={32} alt="Dashboard" />
       <strong>Dashboard</strong>
     </div>
   )
@@ -547,7 +547,7 @@ export default function Dashboard() {
         }
       >
         {launching && <div className="phone-launch" role="status" aria-label="Loading Dashboard">
-          <img src="/apple-touch-icon.png" width="132" height="132" alt="Dashboard" fetchPriority="high"/>
+          <img src="/apple-touch-icon.png?v=white1" width="132" height="132" alt="Dashboard" fetchPriority="high"/>
         </div>}
         {mobile && (
           <dialog className="more-sheet" id="more-navigation" aria-labelledby="more-title" ref={moreDialog}

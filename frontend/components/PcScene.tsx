@@ -131,6 +131,21 @@ export function PcScene({ stage }: { stage: RefObject<HTMLDivElement | null> }) 
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80)
     camera.position.set(3.94, 2.37, 5.41)
     const rotors: THREE.Object3D[] = []
+    const phase = { value: 0 }
+    // The LED meshes share a batch with the memory and the power switch.
+    // Tint only the fan regions, in assembly space, without extra passes.
+    function fanLighting(shader: THREE.WebGLProgramParametersWithUniforms) {
+      shader.uniforms.fanPhase = phase
+      shader.vertexShader = 'uniform float fanPhase;\n' + shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+        vec3 p = (modelMatrix * vec4(position, 1.)).xyz;
+        if ((p.x < -.18 || p.x > .96 || p.y < 0.) && p.y < 1.35) {
+          vec3 wave = .5 + .5*cos(fanPhase + p.y*1.45 + p.z*.9 + vec3(0.,-2.0944,2.0944));
+          vColor.rgb = vColor.b * (.08 + .92 * wave);
+        }`,
+      )
+    }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let env: THREE.WebGLRenderTarget | undefined
     let blades: THREE.Material | undefined
@@ -173,6 +188,7 @@ export function PcScene({ stage }: { stage: RefObject<HTMLDivElement | null> }) 
               )
             }
           }
+          if (['rotor', 'light', 'halo'].includes(material.name)) material.onBeforeCompile = fanLighting
           if (material.name === 'rotor') {
             blades = material
             material.forceSinglePass = true
@@ -301,14 +317,15 @@ export function PcScene({ stage }: { stage: RefObject<HTMLDivElement | null> }) 
       const delta = Math.min(0.065, (now - last) / 1000)
       last = now
       controls.autoRotate = !motion.matches && !dragging && now > idleAfter
-      if (!motion.matches)
+      if (!motion.matches) {
+        phase.value = (phase.value + delta * .82) % (Math.PI * 2)
+        // Stay below half a blade spacing per frame to avoid apparent reversal.
         for (const rotor of rotors) {
-          // Slow apparent rotation keeps the nine and thirteen blade wheels from
-          // strobing backwards at the idle frame cap. These are not RPM readings.
           if (rotor.name.startsWith('RotorX'))
-            rotor.rotation.x += delta * (rotor.name === 'RotorX4' ? 4.45 : 3.75)
-          else rotor.rotation.y -= delta * 2.8
+            rotor.rotation.x += Math.min(.337, delta * (rotor.name === 'RotorX4' ? 7.8 : 7.1))
+          else rotor.rotation.y -= Math.min(.232, delta * 5.4)
         }
+      }
       controls.update(delta)
       if (!dirty && (motion.matches || !rotors.length)) return
       renderer.render(scene, camera)

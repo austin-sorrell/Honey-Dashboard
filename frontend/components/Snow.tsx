@@ -20,6 +20,8 @@ type Particle = {
   life: number
 }
 type Ball = Omit<Particle, 'life'> & {
+  above?: Ball
+  below?: Ball
   rest: Shelf | null
   button: HTMLButtonElement
 }
@@ -128,10 +130,10 @@ export function Snow() {
           changed.add(s)
         }
         for (const b of balls)
-          if (b.rest === shelf) {
+          if (b.rest === shelf && !b.below) {
             b.x = x + ((b.x - s.x) * width) / (s.w || width)
             b.y = y - b.r
-            position(b)
+            positionStack(b)
           }
         s.x = x
         s.y = y
@@ -193,6 +195,44 @@ export function Snow() {
       el.style.width = el.style.height = 2 * b.r + 'px'
       el.style.pointerEvents = b.rest || held === b ? 'auto' : 'none'
     }
+    function positionStack(base: Ball) {
+      position(base)
+      while (base.above) {
+        const next = base.above
+        next.x = base.x
+        next.y = base.y - base.r - next.r
+        position(next)
+        base = next
+      }
+    }
+    function detach(b: Ball) {
+      // Close the gap when a ball is taken out of the middle.
+      if (b.below) b.below.above = b.above
+      if (b.above) {
+        b.above.below = b.below
+        b.above.y = b.y + b.r - b.above.r
+        positionStack(b.above)
+      }
+      b.above = b.below = undefined
+      b.rest = null
+      b.vx = b.vy = 0
+    }
+    function stack(b: Ball, from: number, floor?: Shelf) {
+      let target: Ball | undefined
+      for (const top of balls) {
+        if (!top.rest || top.above || Math.abs(top.x - b.x) > top.r + b.r * .65) continue
+        const edge = top.y - top.r
+        if (edge > b.y + b.r || from > top.y + top.r || (floor && edge > floor.y)) continue
+        if (!target || edge < target.y - target.r) target = top
+      }
+      if (!target) return false
+      b.rest = target.rest
+      b.below = target
+      target.above = b
+      b.vx = b.vy = 0
+      positionStack(target)
+      return true
+    }
     function make(s: Shelf, x: number) {
       const button = document.createElement('button')
       button.type = 'button'
@@ -207,13 +247,13 @@ export function Snow() {
         button.setPointerCapture(e.pointerId)
         pointer = e.pointerId
         held = b
-        b.rest = null
+        detach(b)
         lastT = e.timeStamp
       }
       button.onclick = (e) => {
         if (!e.detail && b.rest) {
+          detach(b)
           b.y -= 35
-          b.rest = null
           position(b)
         }
       }
@@ -242,7 +282,7 @@ export function Snow() {
             Math.abs(lastY - y) < 16 && Math.abs(lastX - x) < 65 ? lastX : x
           let ball: Ball | undefined
           for (const b of balls)
-            if (b.rest === s && Math.abs(b.x - from) < b.r + 9) {
+            if (b.rest === s && !b.below && !b.above && Math.abs(b.x - from) < b.r + 9) {
               ball = b
               break
             }
@@ -278,6 +318,7 @@ export function Snow() {
       if (!held || pointer !== e.pointerId) return
       const b = held
       held = null
+      if (stack(b, b.y)) return
       if (e.timeStamp - lastT > 70) b.vx = b.vy = 0
       b.vy = Math.max(0, b.vy * 0.4)
       position(b)
@@ -351,6 +392,7 @@ export function Snow() {
         b.y += b.vy * dt
         b.x += b.vx * dt
         const s = impact(b.x, from + b.r, b.y + b.r)
+        if (b.vy >= 0 && stack(b, from, s)) continue
         if (s) splat(b, s)
         else if (b.y + dy - b.r > h || b.x + b.r < 0 || b.x + dx - b.r > w)
           remove(b)
