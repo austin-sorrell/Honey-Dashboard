@@ -472,6 +472,7 @@ function usePage<T>(url: string, offset: number, refresh: number, enabled=true) 
         return r.json()
       })
       .then((v) => {
+        if (ctl.signal.aborted) return
         setPage({ ...v, key })
         setError(false)
       })
@@ -481,7 +482,7 @@ function usePage<T>(url: string, offset: number, refresh: number, enabled=true) 
     return () => ctl.abort()
   }, [key, refresh, enabled])
   useWarning(error,url.startsWith('/api/events')?'Event request failed. Retrying…':'Report request failed. Retrying…')
-  return { page: page?.key === key ? page : null, error }
+  return { page: page?.key === key ? page : null, previous: page, error }
 }
 function Pager({
   offset,
@@ -526,12 +527,16 @@ export function EventLog({
   period: Period
   refresh: number
 }) {
-  const [offset, setOffset] = useState(0)
-  const { page, error } = usePage<EventItem>(
+  const [cursor, setCursor] = useState({ period, offset: 0 })
+  if (cursor.period !== period) setCursor({ period, offset: 0 })
+  const offset = cursor.period === period ? cursor.offset : 0
+  const { page, previous, error } = usePage<EventItem>(
     '/api/events?account=' + scope + '&range=' + period,
     offset,
     refresh,
   )
+  // The parent remounts this list on account changes only.
+  const visible = page ?? previous
   return (
     <>
       {error && (
@@ -539,10 +544,10 @@ export function EventLog({
           Event request failed. Retrying on the next refresh.
         </p>
       )}
-      {page ? (
+      {visible ? (
         <>
-          <Events events={page.items} title="Macro events" />
-          <Pager offset={offset} more={page.more} step={50} next={setOffset} />
+          <Events events={visible.items} title="Macro events" />
+          {page && <Pager offset={offset} more={page.more} step={50} next={(offset) => setCursor({period, offset})} />}
         </>
       ) : (
         !error && <p className="loading">Loading events…</p>

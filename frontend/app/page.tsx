@@ -522,7 +522,10 @@ export default function Dashboard() {
   const moreSelected = !phoneTabs.some(tab => tab.view === view)
   const TitleIcon = icons[view]
   const category = navGroups.find((g) => g.items.includes(view))?.name
-  const fresh = brief || dataKey === requestKey ? data : null
+  // Keep the current account's cards mounted while a new range loads.
+  // Removing them collapses the document and clamps the scroll position to zero.
+  const changingRange = view === 'My Analytics' && dataKey.startsWith(scope + '/') && dataKey !== requestKey
+  const fresh = brief || dataKey === requestKey || changingRange ? data : null
   // Keep tabs and card geometry mounted during a scope change.
   const overview = view === 'Overview' && dataKey !== 'directory' ? (error ? fresh : data) : null
   const active = overview?.accounts.filter(a => a.health === 'Online' && gathering(a.task)).length
@@ -765,7 +768,7 @@ export default function Dashboard() {
               </div>
             )}
             {fresh && view !== 'Overview' && view !== 'Hardware' && (
-              <div className="view-content">
+              <div className="view-content" aria-busy={changingRange && !error}>
                 {view === 'My Analytics' &&
                   (fresh.empty ? (
                     <Empty go={() => go('Macro Accounts')} />
@@ -794,7 +797,7 @@ export default function Dashboard() {
                       <RangePicker period={period} onChange={setPeriod} />
                     </div>
                     <EventLog
-                      key={scope + period}
+                      key={scope}
                       scope={scope}
                       period={period}
                       refresh={tick}

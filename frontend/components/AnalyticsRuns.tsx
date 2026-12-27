@@ -418,15 +418,7 @@ export default function AnalyticsRuns({
     <div className="gr">
       <div className="gr-head">
         <h2>Runs & activity</h2>
-        <RangePicker
-          period={period}
-          onChange={(p) => {
-            if (period !== p) {
-              set(null)
-              setPeriod(p)
-            }
-          }}
-        />
+        <RangePicker period={period} onChange={setPeriod} />
       </div>
       {err && (
         <p role="alert">

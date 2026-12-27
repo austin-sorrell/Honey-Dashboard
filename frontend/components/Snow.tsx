@@ -8,6 +8,7 @@ type Shelf = {
   w: number
   height: number
   depth: number[]
+  limit: number[]
   surface: HTMLCanvasElement
 }
 type Particle = {
@@ -25,6 +26,7 @@ type Ball = Omit<Particle, 'life'> & {
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v))
 const cell = 4
+const fillTime = 30_000
 const targets =
   '.panel,.metric-strip,.lm-charts section,.lm-status,.lm aside,.honey-pollen-row,.profile-row,.profile-create,.cmd-action,.cmd-output,.cmd-shortcuts details,.report-grid,.resource-card'
 
@@ -110,15 +112,19 @@ export function Snow() {
         if (!s) {
           const surface = document.createElement('canvas')
           layer.appendChild(surface)
-          s = { el, x, y, w: 0, height: box.height, depth: [], surface }
+          s = { el, x, y, w: 0, height: box.height, depth: [], limit: [], surface }
           shelves.set(el, s)
           observer.observe(el)
         }
         const shelf = s
         if (width !== s.w) {
           const n = Math.ceil(width / cell)
-          while (s.depth.length < n) s.depth.push(0.8 + Math.random() * 2.1)
-          s.depth.length = n
+          while (s.depth.length < n) {
+            const limit = 6 + Math.random() * 4
+            s.limit.push(limit)
+            s.depth.push(limit * Math.min(1, (lastFall - started) / fillTime))
+          }
+          s.depth.length = s.limit.length = n
           changed.add(s)
         }
         for (const b of balls)
@@ -174,7 +180,7 @@ export function Snow() {
         const i = k + j
         if (i >= 0 && i < s.depth.length)
           s.depth[i] = Math.min(
-            10,
+            s.limit[i],
             s.depth[i] + amount * (1 - Math.abs(j) * 0.32),
           )
       }
@@ -294,9 +300,26 @@ export function Snow() {
       for (let i = -b.r; i <= b.r; i += 3) deposit(s, b.x + i, 1.5)
       remove(b)
     }
+    // Grow every ledge evenly, including those shielded by higher cards.
+    // Only repaint changing ledges. Swept patches refill at the same rate.
+    const started = performance.now()
+    let lastFall = started
+    function accumulate(t: number) {
+      if (t - lastFall < 100) return
+      const fraction = (t - lastFall) / fillTime
+      lastFall = t
+      for (const s of shelves.values()) {
+        for (let i = 0; i < s.depth.length; i++) {
+          if (s.depth[i] >= s.limit[i]) continue
+          s.depth[i] = Math.min(s.limit[i], s.depth[i] + fraction * s.limit[i])
+          changed.add(s)
+        }
+      }
+    }
     function animate(t: number) {
       frame = requestAnimationFrame(animate)
       if (dirty) measure()
+      accumulate(t)
       const dt = Math.min(0.05, (t - prev) / 1000)
       prev = t
       const dx = left - scrollX,
@@ -312,7 +335,6 @@ export function Snow() {
         p.y += dt * p.vy
         p.x += dt * (p.vx + 4 * Math.sin(t * 0.001 + p.life))
         const s = impact(p.x - dx, from + p.r - dy, p.y + p.r - dy)
-        if (s) deposit(s, p.x - dx, 0.7 * p.r)
         if (s || p.y > h || p.x < 0 || p.x > w) {
           Object.assign(p, flake())
           continue
