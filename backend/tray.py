@@ -35,6 +35,7 @@ if __name__ == "__main__":
         item("Open Dashboard", action("open"), default=True),
         item("Show status", action("show")),
         item("Change account or EXE…", action("account")),
+        item("Auto Update", action("auto-update")),
         item("Install update ZIP…", action("update")),
         item("View log", action("log")),
         pystray.Menu.SEPARATOR,

@@ -18,6 +18,7 @@ import webbrowser
 from start_session import ROOT, STATE, launch, listening, wait_ready
 from launcher_ui import Splash
 from services import prepare
+from session_updates import candidate
 
 URL = "http://localhost:3000"
 BG = "#0b0c0f"
@@ -34,6 +35,7 @@ class Wizard:
         self.processes = []
         self.busy = False
         self.log = STATE / f"wizard-{os.getpid()}.log"
+        self.pending_release = None
         self.archive = None
         self.tray = None
         self.tray_ready = False
@@ -145,6 +147,14 @@ class Wizard:
         self.archive = Path(file)
         self.begin(True)
 
+    def check_update(self):
+        try:
+            release = candidate(ROOT, self.app)
+        except Exception as exc:
+            self.events.put(("update-check", (None, str(exc))))
+        else:
+            self.events.put(("update-check", (release, None)))
+
     def start_tray(self):
         if self.tray and self.tray.poll() is None:
             self.window.withdraw()
@@ -221,6 +231,13 @@ class Wizard:
             self.show_log()
         elif cmd == "quit":
             self.close(quit_session=True)
+        elif cmd == "auto-update" and self.running:
+            if not any(p is not self.worker and p.poll() is None for p in self.processes):
+                self.set_title("Run Auto Update on the host desktop")
+                return
+            self.busy = True
+            self.set_title("Checking for updates…")
+            threading.Thread(target=self.check_update, daemon=True).start()
         elif cmd == "update":
             self.choose_update()
         elif cmd == "account" and self.running:
@@ -661,7 +678,8 @@ class Wizard:
                     print(text, file=log)
 
             self.app = launch(
-                update, start=self.start_services, archive=self.archive, warn=warn
+                update, start=self.start_services, archive=self.archive, warn=warn,
+                staged=self.pending_release if update else None,
             )
             if update:
                 if (
@@ -764,8 +782,29 @@ class Wizard:
                 self.splash.status(message, progress.get(message, self.splash.target))
                 continue
             self.busy = False
+            if event == "update-check":
+                release, error = message
+                if error:
+                    messagebox.showerror("Auto Update", error)
+                elif not release:
+                    self.set_title("Already up to date")
+                else:
+                    try:
+                        self.stop_owned()
+                        self.worker = None
+                        self.watching = self.running = False
+                        self.stop_tray()
+                        self.pending_release = release
+                        self.begin(True)
+                    except Exception as exc:
+                        messagebox.showerror("Auto Update", str(exc))
+                continue
             if event == "installed":
-                self.configure_link()
+                if self.pending_release:
+                    self.pending_release = None
+                    self.begin(False)
+                else:
+                    self.configure_link()
                 continue
             if event == "ready":
                 self.running = True

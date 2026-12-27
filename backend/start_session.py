@@ -57,7 +57,7 @@ def active_release():
     return ROOT
 
 
-def launch(initialize, start, archive=None, warn=None):
+def launch(initialize, start, archive=None, warn=None, staged=None):
     import msvcrt
 
     STATE.mkdir(exist_ok=True)
@@ -74,14 +74,17 @@ def launch(initialize, start, archive=None, warn=None):
                 raise RuntimeError("Exit Dashboard on the host desktop before installing a ZIP.")
             # Another RDP desktop owns the servers. Never rebuild under its feet.
             return app
-        return prepare_release(app, env, start, archive, warn)
+        return prepare_release(app, env, start, archive, warn, staged)
 
 
-def prepare_release(app, env, start, archive=None, warn=None):
+def prepare_release(app, env, start, archive=None, warn=None, staged=None):
     from session_updates import stage
 
     try:
-        if archive:
+        if staged:
+            # A different desktop may have updated while the tray was downloading.
+            update = staged if package_version(staged) > package_version(app) else None
+        elif archive:
             update = stage(archive, STATE / "releases", package_version(app))
             if not update:
                 raise RuntimeError("Select a newer Dashboard ZIP.")

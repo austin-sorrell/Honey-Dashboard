@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 12",
+    "Choose Auto Update from the Windows tray icon to check for and install the latest Dashboard release."
+  ],
+  [
     "1.7 Test 11",
     "Keep your place when switching time ranges. Snow starts on bare cards and builds up over 30 seconds."
   ],

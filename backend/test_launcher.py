@@ -46,6 +46,16 @@ class LauncherTests(unittest.TestCase):
             start_session.prepare_release(self.app, {}, run)
         self.assertEqual(pointer.read_text(), "1.7.1")
 
+    def test_tray_reuses_download_and_never_downgrades(self):
+        for app in (self.app, self.new):
+            run = Mock()
+            with patch.object(start_session, "candidate") as download, patch.object(
+                start_session, "package_version", side_effect=lambda a: (1, 7, int(a == self.new))
+            ):
+                start_session.prepare_release(app, {}, run, staged=self.new)
+            download.assert_not_called()
+            run.assert_called_once_with(self.new, {})
+
     def test_release_verification(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as z:
