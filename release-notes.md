@@ -1,5 +1,7 @@
-## Dashboard v1.7 Test 12
+## Dashboard v1.7 Test 13
 
-Right-click the Dashboard tray icon on the host and choose **Auto Update**. It checks for a newer release and restarts Dashboard only when an update is available. Revolution stays open.
+- Updated Windows launcher and shortcut icons and refreshed cached web and home screen logos.
+- Drop a snowball onto another to stack them. Pick any ball out of a stack.
+- Faster spinning PC fans with cycling RGB lighting and support for Reduced Motion.
 
-For this first upgrade, exit Dashboard on the alts first and then the host. Run start.bat on the host to install Test 12. Exit and reopen Dashboard once to load the new launcher.
+Use Auto Update from the host tray. Exit and reopen Dashboard once after this update to refresh the Windows launcher and desktop shortcut.
