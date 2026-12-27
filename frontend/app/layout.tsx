@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'Dashboard', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },
-  icons: { icon: '/dashboard.png?v=1.2', apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' } },
+  icons: { icon: '/dashboard.png?v=1.7.10', apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' } },
   description: 'Your Bee Swarm macro telemetry workspace.',
 }
 export default function RootLayout({
