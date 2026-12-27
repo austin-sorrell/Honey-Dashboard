@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Package,
-  UserRound,
   FileText,
   Images,
   LayoutDashboard,
@@ -629,19 +628,6 @@ export default function Dashboard() {
               </div>
             ))}
           </nav>
-          <div className="profile">
-            <small className="dashboard-version"><span className="web-version">v{dashboardHistory[0][0]}</span><span className="ios-version">iOS v1.0</span></small>
-            <button
-              className="profile-btn"
-              onClick={() => go('Linked Accounts')}
-            >
-              <span className="profile-avatar">
-                {profile?.user?.avatar ? <img className="discord-avatar" src={profile.user.avatar} alt=""/> : <UserRound size={17} />}
-              </span>
-              <strong>{profile?.user?.username || 'Local profile'}</strong>
-              <ChevronRight size={15} />
-            </button>
-          </div>
           <div
             className="resize-handle"
             role="separator"
@@ -688,7 +674,7 @@ export default function Dashboard() {
               <ChevronRight size={12} />
               <b>{view === 'Overview' && <LayoutDashboard size={15} aria-hidden="true"/>}{view}</b>
             </div>
-            <div className="theme-picker"><Beesmas/><Notifications/>
+            <div className="theme-picker"><Beesmas page={view}/><Notifications/>
               <button
                 className="plain-icon"
                 aria-label="Appearance"

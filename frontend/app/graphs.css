@@ -50,3 +50,8 @@
 .viewer-step[aria-disabled=true] {opacity:.28;cursor:default}
 .viewer-image img[hidden],.viewer-image canvas:not([hidden]) ~ img {display:none}
 .viewer-image canvas:not([hidden]) {display:block;width:100cqw;height:100cqh;object-fit:contain;pointer-events:none}
+
+.shell .image-viewer .viewer-tools :is(button,a) {border-radius:13px;min-width:40px;min-height:40px}
+.shell .image-viewer .viewer-image[data-zoomed=true] {cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.shell .image-viewer .viewer-image[data-zoomed=true]:active {cursor:grabbing}
+.image-viewer .viewer-image img {-webkit-user-drag:none;pointer-events:none}

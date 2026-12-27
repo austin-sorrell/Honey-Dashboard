@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 8",
+    "Drag zoomed images, roll multiple snowballs, and use consistent time controls. Hid internal stall diagnostics and removed the sidebar profile."
+  ],
+  [
     "1.7 Test 7",
     "Updated Revolution Macro releases with platform downloads, Windows checksum and release notes."
   ],

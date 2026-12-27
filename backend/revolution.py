@@ -154,6 +154,11 @@ class Reader:
                 anchor = max(t, anchor)
                 if clock and st.get("last", 0) > anchor:
                     continue
+                # Scheduler dumps are internal diagnostics, not gameplay events.
+                if body.startswith("Macro stall") and any(
+                    marker in body for marker in ("phase=", "slot_pool", "stack=[")
+                ):
+                    continue
                 # A cursor timestamp is not proof of macro activity. Idle debug
                 # output must not move the session clock or refresh its heartbeat.
                 if clock and (

@@ -3,9 +3,14 @@ body,button,input,select,textarea,.beesmas-countdown p {
   font-variant-numeric:tabular-nums;
 }
 .beesmas-countdown p {font-weight:500;letter-spacing:.02em}
-.beesmas-snow,.snowball{position:fixed;left:0;top:0;z-index:160;pointer-events:none}
-.beesmas-snow{width:100%;height:100%}
-button.snowball{border-radius:50%;padding:0;min-width:0;min-height:0;border:0;background:radial-gradient(circle at 35% 24%,#fff 15%,#eaf6ff 47%,#aec7df);box-shadow:0 2px 6px #0003;touch-action:none;cursor:grab;transition:none}
+.workspace:has(> .beesmas-snow) {isolation:isolate;position:relative}
+.workspace .view-macro-accounts{background:transparent}
+.beesmas-snow,.snow-pack,.snow-grips{pointer-events:none;inset:0;z-index:-1}
+.beesmas-snow{position:fixed;width:100%;height:100%}
+.snow-pack,.snow-grips{position:absolute;overflow:clip}
+.snow-grips{z-index:6}
+.snow-pack canvas,.snow-grips .snowball{position:absolute;top:0;left:0}
+.shell .snow-grips button.snowball{border-radius:50%;padding:0;min-width:0;min-height:0;border:0;background:radial-gradient(circle at 35% 24%,#fff 15%,#eaf6ff 47%,#aec7df);box-shadow:0 2px 6px #0003;touch-action:none;cursor:grab;transition:none}
 button.snowball:active{cursor:grabbing}
 @media(prefers-reduced-motion:no-preference){
   .gift-shake {animation:unwrap .45s ease-out;transform-origin:50% 82%}

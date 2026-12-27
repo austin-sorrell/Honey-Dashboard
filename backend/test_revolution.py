@@ -54,6 +54,16 @@ class Logs(unittest.TestCase):
             )
         }
 
+    def test_scheduler_dump_filtered_but_real_stalls_remain(self):
+        dump = "Macro stall (phase=task_route task=dispenser-wealth-clock age=23s); slot_pool free=2 in_flight=0"
+        self.feed([(-20, "Starting Macro"), (-10, "Macro stall: reconnecting"), (0, dump)])
+        self.assertEqual(self.values()["clock"], [10, True])
+        with self.db:
+            self.db.execute("INSERT INTO events(account,ts,received,summary,kind,raw) VALUES ('Main',?,?,?,'Revolution','{}')", (self.now,self.now,dump))
+        asyncio.run(storage.initialize(self.dbpath))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM events WHERE summary=?", (dump,)).fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT summary FROM display_events WHERE summary LIKE 'Macro stall%'").fetchall(),[("Macro stall: reconnecting",)])
+
     def test_idle_log_noise_does_not_advance_clock(self):
         self.feed(
             [

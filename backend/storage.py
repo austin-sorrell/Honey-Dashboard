@@ -69,11 +69,16 @@ async def initialize(path):
         await db.executescript("""
         CREATE INDEX IF NOT EXISTS legacy_revo_errors ON events(account,ts,id)
             WHERE summary='Error: Revolution reported an error. Check the local log.';
-        CREATE VIEW IF NOT EXISTS display_events AS SELECT e.* FROM events e
-          WHERE e.summary!='Error: Revolution reported an error. Check the local log.'
+        BEGIN IMMEDIATE;
+        DROP VIEW IF EXISTS display_events;
+        CREATE VIEW display_events AS SELECT e.* FROM events e
+          WHERE NOT (e.summary LIKE 'Macro stall%' AND
+            (instr(e.summary,'phase=')>0 OR instr(e.summary,'slot_pool')>0 OR instr(e.summary,'stack=[')>0))
+          AND (e.summary!='Error: Revolution reported an error. Check the local log.'
           OR NOT EXISTS (SELECT 1 FROM events prev WHERE prev.account=e.account
              AND prev.summary='Error: Revolution reported an error. Check the local log.'
-             AND prev.ts BETWEEN e.ts-e.ts%300 AND e.ts AND prev.id<e.id);
+             AND prev.ts BETWEEN e.ts-e.ts%300 AND e.ts AND prev.id<e.id));
+        COMMIT;
         """)
         await db.commit()
     finally:

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const deadline = Date.parse('2027-02-28T00:00:00-05:00')
 
-export function Beesmas() {
+export function Beesmas({ page }: { page: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -57,7 +57,8 @@ export function Beesmas() {
           alt=""
         />
       </button>
-      {snow && createPortal(<Snow />, document.body)}
+      {snow &&
+        createPortal(<Snow key={page} />, box.current!.closest('.workspace')!)}
       {open && (
         <section className="notice-history beesmas-countdown">
           <strong>February 28, 2027</strong>
