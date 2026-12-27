@@ -71,7 +71,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKScriptM
         controller.add(self, name: "modalOpen")
         let script = """
         const style = document.createElement('style');
-        style.textContent = 'html.native-accounts .page-head .selector,html.native-accounts .account-tabs,.phone-tabs,.sidebar,.breadcrumbs .toggle{display:none!important} html:root{--dock-space:calc(70px + max(34px, env(safe-area-inset-bottom, 0px)));--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px} .shell .workspace{margin-left:0!important}';
+        style.textContent = 'html.native-accounts .page-head .selector,html.native-accounts .account-tabs,.phone-dock,.sidebar,.breadcrumbs .toggle{display:none!important} html:root{--dock-space:calc(70px + max(34px, env(safe-area-inset-bottom, 0px)));--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px} .shell .workspace{margin-left:0!important}';
         // Reserve the leading side of the existing toolbar for the native picker.
         style.textContent += `
           html.native-accounts .workspace .topbar {
@@ -233,7 +233,7 @@ struct WebContent: UIViewRepresentable {
 
 // The selected capsule tracks the finger. Commit once on release so a drag
 // across several accounts sends only one analytics request.
-struct GlassStrip<Content: View>: View {
+struct TabStrip<Content: View>: View {
     let count: Int
     let selected: Int
     let height: CGFloat
@@ -250,7 +250,6 @@ struct GlassStrip<Content: View>: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(.primary.opacity(0.11))
                     .frame(width: width)
-                    .scaleEffect(finger == nil || reduceMotion ? 1 : 1.06)
                     .offset(x: finger == nil ? CGFloat(selected) * width : x)
                     .animation(reduceMotion || finger != nil ? nil : .spring(duration: 0.32, bounce: 0.2), value: selected)
                     .animation(reduceMotion ? nil : .snappy, value: finger == nil)
@@ -267,15 +266,19 @@ struct GlassStrip<Content: View>: View {
             }
             .contentShape(Rectangle())
             .highPriorityGesture(DragGesture(minimumDistance: 7)
-                .updating($finger) { value, state, _ in state = value.location.x }
+                .updating($finger) { value, state, _ in
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    state = value.location.x
+                }
                 .onEnded { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     let index = min(count - 1, max(0, Int(value.location.x / max(width, 1))))
                     if index != selected && index >= 0 { onSelect(index) }
                 })
         }
         .frame(height: height)
         .padding(4)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
         .frame(maxWidth: 540)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
@@ -312,7 +315,7 @@ struct AccountHeader: View {
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(.primary)
                         .frame(width: 32, height: 32)
-                        .glassEffect(.regular.interactive(), in: Circle())
+                        .background(Color(uiColor: .secondarySystemBackground), in: Circle())
                     Text(account.name)
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(1).truncationMode(.tail)
@@ -418,12 +421,12 @@ struct Dashboard: View {
                 }
             }
             .overlay {
-                if browser.loading { ProgressView().padding().glassEffect() }
+                if browser.loading { ProgressView().padding().background(Color(uiColor: .secondarySystemBackground), in: Circle()) }
                 if let failure = browser.failure {
                     VStack(spacing: 18) {
                         Text(failure).multilineTextAlignment(.center)
-                        Button("Retry") { browser.select(browser.page) }.buttonStyle(.glassProminent)
-                        Button("Change server") { editServer() }.buttonStyle(.glass)
+                        Button("Retry") { browser.select(browser.page) }.buttonStyle(.borderedProminent)
+                        Button("Change server") { editServer() }.buttonStyle(.bordered)
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity).background(.background)
                 }
             }
@@ -464,7 +467,7 @@ struct Dashboard: View {
             .sheet(isPresented: Binding(get: { browser.download != nil }, set: { if !$0 { browser.download = nil } })) {
                 if let url = browser.download {
                     ShareLink(item: url) { Label("Save or share image", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.glassProminent).presentationDetents([.medium])
+                        .buttonStyle(.borderedProminent).presentationDetents([.medium])
                 }
             }
     }
@@ -473,7 +476,7 @@ struct Dashboard: View {
 
     private var navigation: some View {
         let tabs = Array(Page.allCases.prefix(4))
-        return GlassStrip(count: 5, selected: tabs.firstIndex(of: browser.page) ?? 4,
+        return TabStrip(count: 5, selected: tabs.firstIndex(of: browser.page) ?? 4,
                           height: 52, onSelect: { index in
             if index == 4 { more = true } else { browser.select(tabs[index]) }
         }) { index, active in

@@ -2143,7 +2143,7 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
   :root {
     --tab-height: 48px;
     --dock-edge: 14px;
-    /* Let the glass extend below the labels into the lower safe area. */
+    /* Let the bar extend below the labels into the lower safe area. */
     --dock-bottom: max(var(--dock-edge), calc(var(--safe-bottom) - 20px));
     --dock-space: calc(var(--tab-height) + var(--dock-bottom) + 30px);
   }
@@ -2173,34 +2173,9 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
     height:calc(var(--tab-height) + 10px);padding:4px;border-radius:calc(var(--pill-radius) + 5px);
     background:light-dark(#f5f5f6,#202023);
     border:1px solid light-dark(#0002,#ffffff29);
-    box-shadow:0 6px 22px #0003,inset 0 1px 1px #ffffff38,inset 0 -1px 1px #ffffff12;
-    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-    transform:translateY(var(--pull,0px));
+    box-shadow:0 4px 14px #0002;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   }
-  @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
-    .phone-dock {
-      background:linear-gradient(165deg,#ffffff13,transparent 40%,#ffffff06),light-dark(#ffffff80,#19191e69);
-      -webkit-backdrop-filter:blur(14px) saturate(165%);
-      backdrop-filter:blur(14px) saturate(165%);
-    }
-  }
-  .dock-grip {
-    position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:1;
-    width:76px;height:24px;cursor:pointer;
-  }
-  .dock-grip::after {
-    content:"";position:absolute;left:50%;top:11px;transform:translateX(-50%);
-    width:26px;height:2px;border-radius:4px;background:currentColor;opacity:.32;pointer-events:none;
-  }
-  .phone-dock .dock-grip input {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-  .dock-grip:focus-within::after {opacity:1}
-  .phone-dock[data-hidden=true] {
-    width:76px;height:20px;bottom:max(var(--dock-bottom),var(--safe-bottom));
-    pointer-events:none;
-  }
-  .phone-dock[data-hidden=true] .dock-grip {pointer-events:auto;top:-12px;height:44px}
-  .phone-dock[data-hidden=true] .dock-grip::after {top:20px;width:42px;opacity:.75}
-  .phone-dock[data-hidden=true] .phone-tabs {opacity:0}
   .phone-tabs {overflow:hidden;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
   .workspace .topbar {
     position: sticky;
@@ -2225,12 +2200,9 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
   .shell .phone-dock .phone-tabs :is(a,button) {border-radius:var(--pill-radius)}
   .phone-tabs [aria-current] {
     color:light-dark(#17171a,#fafafa);font-weight:600;
-    background:light-dark(#00000010,#ffffff1c);box-shadow:inset 0 0 0 1px #ffffff0d;
+    background:light-dark(#dfdfe1,#414144);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .phone-dock:not([data-dragging]) {transition:bottom 240ms cubic-bezier(.2,.75,.25,1),transform 260ms cubic-bezier(.2,.75,.25,1),width 220ms ease-out,height 240ms cubic-bezier(.2,.75,.25,1)}
-    .phone-tabs {transition:opacity 140ms ease-out 80ms}
-    .phone-dock[data-hidden=true] .phone-tabs {transition:opacity 80ms ease-out}
     .phone-tabs :is(a,button) {transition:transform 150ms ease-out,color 150ms ease-out,background-color 150ms ease-out}
     .phone-tabs :is(a,button):active {transform:scale(.96)}
   }
@@ -2327,9 +2299,10 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
   .workspace .topbar, .workspace:has(.view-hardware) .topbar :is(.theme-picker,.breadcrumbs) {
     -webkit-backdrop-filter:none;backdrop-filter:none;
   }
-  .phone-tabs [aria-current] {background:light-dark(#00000016,#ffffff26)}
-  .phone-tabs :is(a,button) {text-shadow:0 1px 4px light-dark(#fffa,#0009)}
-  .phone-tabs :is(a,button) svg {filter:drop-shadow(0 1px 2px light-dark(#fff7,#0005))}
+  .hardware-monitor .hw-card, .shell .hardware-header button.hw-status {
+    background:#121418;backdrop-filter:none;
+  }
+  .image-viewer::backdrop, .shell .lm-plot output {backdrop-filter:none}
   :is(.account-tabs button,.select-trigger,.profile-btn) {
     -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
   }

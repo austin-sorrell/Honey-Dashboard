@@ -16,9 +16,7 @@
   .shell .topbar .breadcrumbs svg {display:none}
   .shell .workspace .topbar .theme-picker {
     flex:none;border-radius:30px;border:1px solid light-dark(#0001,#ffffff21);
-    background:linear-gradient(145deg,#ffffff0e,transparent),light-dark(#ffffff97,#2c2c3099);
-    box-shadow:0 3px 9px #0001,inset 0 1px #ffffff14;gap:0;
-    -webkit-backdrop-filter:blur(12px) saturate(145%);backdrop-filter:blur(12px) saturate(145%);
+    background:light-dark(#fff,#2c2c30);gap:0;
   }
   .shell .topbar .theme-picker .plain-icon {background:transparent;border-radius:50%;color:var(--ink)}
   .shell .topbar .theme-picker .plain-icon:active {background:var(--fill)}
@@ -62,7 +60,7 @@
   .hardware-monitor .hw-restart-actions button {padding:5px 2px;min-height:31px}
   .hardware-monitor .hardware-footer {padding:4px 12px}
   @media (prefers-reduced-motion:no-preference) {
-    .phone-dock[data-hidden=false] {animation:dock-arrive .24s ease-out}
+    .phone-dock {animation:dock-arrive .24s ease-out}
     @keyframes dock-arrive {from {opacity:0;translate:0 9px}}
     .topbar .theme-picker .plain-icon {transition:scale 140ms ease-out,background-color 140ms ease-out}
     .topbar .theme-picker .plain-icon:active {scale:.94}
