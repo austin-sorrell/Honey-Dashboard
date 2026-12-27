@@ -1,6 +1,5 @@
-## Dashboard v1.7 Test 11
+## Dashboard v1.7 Test 12
 
-- Switching between 12H, 24H, 7D and 30D keeps the current account's cards and run history on screen while the new range loads.
-- Snow starts on bare surfaces when you press the present and builds to a cap over about 30 seconds. Snow keeps falling, and swept patches refill gradually.
+Right-click the Dashboard tray icon on the host and choose **Auto Update**. It checks for a newer release and restarts Dashboard only when an update is available. Revolution stays open.
 
-Exit Dashboard on the alts first, then the host. Run start.bat on the host first to update.
+For this first upgrade, exit Dashboard on the alts first and then the host. Run start.bat on the host to install Test 12. Exit and reopen Dashboard once to load the new launcher.
