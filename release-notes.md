@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 25
+## Dashboard v1.7 Test 26
 
-- Releases opens on Revolution Macro by default.
-- A red dot on Releases signals a verified newer stable Windows build. Dashboard checks the running copy in its Windows session or the executable selected in setup.
-- The version check matches published checksums locally. Unknown builds show no alert.
+- Group Finder brings live public groups, hangouts, macro servers and private server listings from beeswarm.live to desktop and mobile.
+- Search titles and fields, filter by activity and region, and hide full listings.
+- Open a listing on the official board to verify requirements, join or apply.
