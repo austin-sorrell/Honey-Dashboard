@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 24
+## Dashboard v1.7 Test 25
 
-- The hourly graph timestamp sits halfway between the left edge and the graph on desktop.
-- My Analytics recognizes more explicit bug defeat messages during gathering and uses the active field when a defeat omits it.
-- Kill counts include the entire selected period even beyond the 20,000-event run history limit. Unreported kills cannot be counted.
+- Releases opens on Revolution Macro by default.
+- A red dot on Releases signals a verified newer stable Windows build. Dashboard checks the running copy in its Windows session or the executable selected in setup.
+- The version check matches published checksums locally. Unknown builds show no alert.
