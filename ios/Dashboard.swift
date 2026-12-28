@@ -71,7 +71,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKScriptM
         controller.add(self, name: "modalOpen")
         let script = """
         const style = document.createElement('style');
-        style.textContent = 'html.native-accounts .page-head .selector,html.native-accounts .account-tabs,.phone-dock,.sidebar,.breadcrumbs .toggle{display:none!important} html:root{--dock-space:calc(70px + max(34px, env(safe-area-inset-bottom, 0px)));--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px} .shell .workspace{margin-left:0!important}';
+        style.textContent = 'html.native-accounts .page-head .selector,html.native-accounts .account-tabs,.phone-dock,.sidebar,.breadcrumbs .toggle{display:none!important} html:root{--dock-space:calc(78px + max(34px, env(safe-area-inset-bottom, 0px)));--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px} .shell .workspace{margin-left:0!important}';
         // Reserve the leading side of the existing toolbar for the native picker.
         style.textContent += `
           html.native-accounts .workspace .topbar {
@@ -124,14 +124,14 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKScriptM
     }
 
     // Keep feedback on explicit choices, away from drag previews and WebKit updates.
-    private let selectionFeedback = UISelectionFeedbackGenerator()
+    private let selectionFeedback = UIImpactFeedbackGenerator(style: .medium)
     private var lastSelectionTime: TimeInterval = -.infinity
 
-    private func selectionTick() {
+    func selectionTick() {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastSelectionTime >= 0.25 else { return }
         lastSelectionTime = now
-        selectionFeedback.selectionChanged()
+        selectionFeedback.impactOccurred()
     }
 
     func select(_ target: Page) {
@@ -281,7 +281,8 @@ struct TabStrip<Content: View>: View {
         .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
         .frame(maxWidth: 540)
         .padding(.horizontal, 12)
-        .padding(.vertical, 5)
+        .padding(.top, 5)
+        .padding(.bottom, 13)
     }
 }
 
@@ -478,7 +479,7 @@ struct Dashboard: View {
         let tabs = Array(Page.allCases.prefix(4))
         return TabStrip(count: 5, selected: tabs.firstIndex(of: browser.page) ?? 4,
                           height: 52, onSelect: { index in
-            if index == 4 { more = true } else { browser.select(tabs[index]) }
+            if index == 4 { browser.selectionTick(); more = true } else { browser.select(tabs[index]) }
         }) { index, active in
             let tab = index == 4 ? nil : tabs[index]
             VStack(spacing: 3) {

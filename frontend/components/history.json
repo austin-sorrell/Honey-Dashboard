@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 15",
+    "Raised the iPhone navigation bar above the home indicator and added tap feedback for supported devices."
+  ],
+  [
     "1.7 Test 14",
     "Solid iPhone controls and a bottom bar that stays visible when you swipe. Swipe down on More to dismiss it."
   ],

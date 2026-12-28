@@ -589,7 +589,7 @@ export default function Dashboard() {
             </a>
           )})}
           <button aria-expanded={mobile} aria-haspopup="dialog" aria-controls={mobile?"more-navigation":undefined}
-            aria-current={moreSelected ? 'true' : undefined} onClick={() => setMobile(true)}>
+            aria-current={moreSelected ? 'true' : undefined} onClick={() => { selectionTick(); setMobile(true) }}>
             <PanelLeft size={23}/>More
           </button>
         </PhoneDock>
