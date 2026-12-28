@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 18
+## Dashboard v1.7 Test 19
 
-Expand a field in My Analytics → Run history to see item icons, quantities gained and any inventory totals reported by Revolution. The pickup table replaces the profile editor. Runs without recorded pickups show an empty state.
+The wizard’s orange glow drifts and changes shape while loading or showing status. Animation pauses while the window is hidden.
 
-Use Auto Update in the Windows tray.
+Use Auto Update, then exit and reopen Dashboard to load the new wizard.
