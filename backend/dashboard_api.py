@@ -30,6 +30,8 @@ def install_routes(app, db_path, data_dir, authorized, signer):
     router = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
     from command_catalog import install_catalog
     install_catalog(router, db_path)
+    from group_finder import register_groups
+    register_groups(router)
     import report_settings
     report_settings.install(router, db_path)
 

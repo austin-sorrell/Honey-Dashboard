@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   SquareTerminal,
+  Users,
   Cpu,
   ArrowRight,
   ChartNoAxesColumnIncreasing,
@@ -59,6 +60,7 @@ function warmHardware() {
   void import('../components/pcAsset').then(m=>m.pcAsset()).catch(()=>{})
 }
 const Commands = dynamic(() => import('../components/Commands'))
+const GroupFinder = dynamic(() => import('../components/GroupFinder'))
 const AnalyticsRuns = dynamic(() => import('../components/AnalyticsRuns'))
 const Hardware = dynamic(() => import('../components/Hardware'), { ssr: false })
 const phoneTabs = [
@@ -80,10 +82,11 @@ const icons = {
   'Event Logs': FileText,
   'Linked Accounts': Link2,
   Resources: Link2,
+  'Group Finder': Users,
 }
 const morePages: View[] = [
   'Commands', 'Screenshots', 'Macro Accounts', 'Event Logs', 'Hardware',
-  'Linked Accounts', 'Releases', 'Resources',
+  'Group Finder', 'Linked Accounts', 'Releases', 'Resources',
 ]
 function Brand() {
   return (
@@ -815,6 +818,7 @@ export default function Dashboard() {
                 {view === 'Screenshots' && (scope === 'all' ? <p className="table-empty">Connect a macro account to take screenshots.</p> : <Screenshots key={scope} account={scope} />)}
                 {view === 'Graphs' && <Gallery key={scope} scope={scope} refresh={tick}/>}
                 {view === 'Commands' && <Commands key={scope} scope={scope}/>}
+                {view === 'Group Finder' && <GroupFinder />}
                 {view === 'Resources' && <section className="panel summary-block resource-links">
                   <a href="https://beeswarm.live/" target="_blank" rel="noreferrer">Bee Swarm Live</a>
                   <a href="https://bsstrades.com/" target="_blank" rel="noreferrer">BSS Trades</a>

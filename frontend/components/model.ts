@@ -14,6 +14,7 @@ export type View =
   | 'Event Logs'
   | 'Linked Accounts'
   | 'Resources'
+  | 'Group Finder'
 export type Value = number | null
 export type AccountState = {
   id: Account
@@ -110,6 +111,6 @@ export const navGroups: { name: string; items: View[] }[] = [
     name: 'Analytics',
     items: ['My Analytics', 'Live', 'Screenshots', 'Graphs', 'Event Logs'],
   },
-  { name: 'Miscellaneous', items: ['Linked Accounts', 'Resources'] },
+  { name: 'Miscellaneous', items: ['Group Finder', 'Linked Accounts', 'Resources'] },
 ]
 export const slug = (v: View) => v.toLowerCase().replaceAll(' ', '-')

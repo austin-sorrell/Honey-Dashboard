@@ -1,0 +1,261 @@
+.gf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.gf-tabs,
+.gf-tools,
+.gf-summary,
+.gf-summary span,
+.gf button,
+.gf-tabs a,
+.gf-tools label,
+.gf-info div,
+.gf-cap,
+.gf-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gf-tabs,
+.gf-tools {
+  flex-wrap: wrap;
+}
+.gf-tabs {
+  gap: 4px;
+}
+.gf button,
+.gf-tabs a,
+.gf select,
+.gf-tools label {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  font: inherit;
+  font-weight: 500;
+  min-height: 34px;
+  border-radius: 10px;
+  padding: 5px 11px;
+  justify-content: center;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+.gf-tabs a {
+  margin-left: auto;
+}
+.gf-tabs button {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.gf button:hover,
+.gf-tabs a:hover,
+.gf-row:hover {
+  background: var(--fill);
+}
+.gf button[aria-pressed='true'],
+.gf-tools label:focus-within {
+  border-color: #478aec;
+  background: var(--panel);
+  color: var(--ink);
+}
+.gf-types {
+  font-size: 13px;
+}
+.gf-tools {
+  margin-top: 6px;
+}
+.gf-tools label {
+  flex: 1;
+  min-width: 160px;
+  color: var(--muted);
+}
+.gf-tools input {
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.gf-summary {
+  justify-content: space-between;
+  font-size: 13px;
+  margin: 4px 2px;
+}
+.gf-summary,
+.gf > small,
+.gf-info > span,
+.gf-row > svg {
+  color: var(--muted);
+}
+.gf-summary svg {
+  color: #559bed;
+}
+.gf-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 28%) 96px 90px 16px;
+  min-height: 68px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  padding: 10px 14px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 150ms;
+}
+.gf-symbol {
+  width: 40px;
+  height: 40px;
+  border: 1px solid currentColor;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+}
+.gf-info {
+  min-width: 0;
+}
+.gf-info strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.gf-info small {
+  background: var(--fill);
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+}
+.gf-info > span {
+  font-size: 12px;
+  display: block;
+  margin-top: 3px;
+}
+.gf-fields {
+  gap: 5px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.gf-cap {
+  gap: 3px;
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.gf-cap i {
+  background: #4286e650;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.gf-cap .taken {
+  background: #4286e6;
+}
+.gf-cap span {
+  margin-left: 5px;
+}
+.gf-status {
+  text-align: center;
+  border: 1px solid;
+  border-radius: 20px;
+  color: light-dark(#13704d, #52d9a3);
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.gf-status.full {
+  color: var(--muted);
+}
+.gf-status.approval {
+  color: light-dark(#80560b, #e5bc78);
+}
+.gf-empty {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  padding: 28px;
+}
+.gf > small {
+  margin: 8px 0 18px;
+  font-size: 13px;
+}
+@media (max-width: 1050px) {
+  .gf-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto auto;
+    gap: 6px 10px;
+    padding: 10px;
+  }
+  .gf-row > svg,
+  .gf-cap i,
+  .gf-fields:empty {
+    display: none;
+  }
+  .gf-fields {
+    grid-column: 2/-1;
+    grid-row: 2;
+  }
+  .gf-fields img {
+    width: 20px;
+    height: 20px;
+  }
+  .gf-cap {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .gf-status {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+@media (max-width: 600px) {
+  .gf-tabs:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .gf-tabs a {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .gf-tabs button {
+    font-size: 13px;
+    padding: 5px 7px;
+  }
+  .gf-tools label {
+    flex-basis: 100%;
+  }
+  .gf-tools select,
+  .gf-tools button {
+    flex: 1;
+  }
+  .gf-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 4px 9px;
+  }
+  .gf-symbol {
+    width: 36px;
+    height: 36px;
+  }
+  .gf-info strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gf-status {
+    grid-column: 3;
+    grid-row: 2;
+    font-size: 11px;
+  }
+  .gf-fields {
+    grid-column: 2;
+  }
+  .gf-info div {
+    align-items: flex-start;
+  }
+}
