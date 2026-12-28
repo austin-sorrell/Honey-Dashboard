@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 19
+## Dashboard v1.7 Test 20
 
-The wizard’s orange glow drifts and changes shape while loading or showing status. Animation pauses while the window is hidden.
+The Windows wizard stays above other windows during startup and Auto Update, including the initial update check. It returns to the tray when ready and shows any setup errors.
 
-Use Auto Update, then exit and reopen Dashboard to load the new wizard.
+After installing this update, exit and reopen Dashboard once to load the new launcher.
