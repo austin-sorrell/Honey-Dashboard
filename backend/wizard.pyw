@@ -15,7 +15,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
-from start_session import ROOT, STATE, launch, listening, wait_ready
+from start_session import ROOT, STATE, active_release, launch, listening, wait_ready
 from launcher_ui import Splash
 from services import prepare
 from session_updates import candidate
@@ -36,6 +36,8 @@ class Wizard:
         self.busy = False
         self.log = STATE / f"wizard-{os.getpid()}.log"
         self.pending_release = None
+        self.tray_update = False
+        self.check = None
         self.archive = None
         self.tray = None
         self.tray_ready = False
@@ -53,6 +55,17 @@ class Wizard:
         if sys.platform == "win32":
             window.attributes("-toolwindow", True)
         self.splash = Splash(window)
+        self.cancel_button = tk.Button(
+            self.splash, text="×", font=("Segoe UI", 15), bg=BG, fg=FG,
+            activebackground="#39393b", activeforeground=FG, relief="flat",
+            borderwidth=0, cursor="hand2", command=self.close,
+        )
+        self.skip_button = tk.Button(
+            self.splash, text="Skip update", bg=BG, fg=FG, relief="flat",
+            activebackground="#39393b", activeforeground=FG, cursor="hand2",
+            command=self.skip_check,
+        )
+        window.bind("<Escape>", lambda _: self.close() if self.check else None)
         panel = tk.Frame(window, bg=BG, padx=32, pady=26)
         panel.pack(fill="both", expand=True)
 
@@ -160,13 +173,80 @@ class Wizard:
         self.archive = Path(file)
         self.begin(True)
 
-    def check_update(self):
-        try:
-            release = candidate(ROOT, self.app)
-        except Exception as exc:
-            self.events.put(("update-check", (None, str(exc))))
-        else:
-            self.events.put(("update-check", (release, None)))
+    def start_check(self):
+        # Network timeouts apply to individual reads. Bound the entire check
+        # from Tk and accept results only from the currently displayed attempt.
+        check = self.check = threading.Event()
+        startup = not self.running
+        app = None if startup else self.app
+        self.show_progress("Checking for updates…", 0.05)
+        self.cancel_button.place(relx=1, x=-12, y=10, anchor="ne", width=34, height=34)
+        if startup:
+            self.skip_button.place(x=22, y=12, height=32)
+        self.check_timer = self.window.after(
+            15000 if startup else 45000,
+            lambda: self.finish_check(check, None, "Update check timed out. Please retry from the tray."),
+        )
+
+        def lookup():
+            try:
+                if startup and any(listening(port) for port in (3000, 8000)):
+                    release = None
+                else:
+                    release = candidate(ROOT, app or active_release(), cancelled=check)
+            except Exception as exc:
+                self.events.put(("update-check", (check, None, str(exc))))
+            else:
+                self.events.put(("update-check", (check, release, None)))
+
+        threading.Thread(target=lookup, daemon=True).start()
+
+    def end_check(self):
+        self.check.set()
+        self.check = None
+        self.window.after_cancel(self.check_timer)
+        self.cancel_button.place_forget()
+        self.skip_button.place_forget()
+        self.busy = False
+
+    def skip_check(self):
+        if self.check:
+            self.finish_check(self.check, None, None)
+
+    def finish_check(self, check, release, error):
+        if self.check is not check:
+            return
+        self.end_check()
+        if not self.running:
+            # Always allow startup with the installed version, even offline.
+            if error:
+                try:
+                    STATE.mkdir(exist_ok=True)
+                    with self.log.open("a", encoding="utf-8") as log:
+                        print(f"Update skipped. Using the installed version. {error}", file=log)
+                except OSError:
+                    pass
+            self.pending_release = release
+            self.begin(True, checked=True)
+            return
+        if error or not release:
+            self.hide_progress()
+            self.set_title("Update check failed" if error else "Already up to date")
+            if error:
+                messagebox.showerror("Auto Update", error)
+            return
+        self.busy = True
+        self.splash.status("Restarting Dashboard…", 0.08)
+
+        def stop_for_update():
+            try:
+                self.stop_owned()
+            except Exception as exc:
+                self.events.put(("update-stopped", (None, str(exc))))
+            else:
+                self.events.put(("update-stopped", (release, None)))
+
+        threading.Thread(target=stop_for_update, daemon=True).start()
 
     def start_tray(self):
         if self.tray and self.tray.poll() is None:
@@ -247,9 +327,8 @@ class Wizard:
             if not any(p is not self.worker and p.poll() is None for p in self.processes):
                 self.set_title("Run Auto Update on the host desktop")
                 return
-            self.show_progress("Checking for updates…", 0.05)
             self.set_title("Checking for updates…")
-            threading.Thread(target=self.check_update, daemon=True).start()
+            self.start_check()
         elif cmd == "update":
             self.choose_update()
         elif cmd == "account" and self.running:
@@ -565,7 +644,10 @@ class Wizard:
         self.primary.config(text="Working…", state="disabled")
         self.secondary.config(text="View log", command=self.show_log)
 
-    def begin(self, update):
+    def begin(self, update, checked=False):
+        if update and not checked and not self.archive and not self.pending_release:
+            self.start_check()
+            return
         self.last_update = update
         if not update:
             self.watching = False
@@ -573,7 +655,7 @@ class Wizard:
 
         self.setup = update
         self.show_progress(
-            "Checking for updates…" if update else "Starting Dashboard…",
+            "Preparing Dashboard…" if update else "Starting Dashboard…",
             0.09 if update else 0.76,
         )
         threading.Thread(target=self.work, args=(update,), daemon=True).start()
@@ -669,6 +751,7 @@ class Wizard:
             if proc.poll() is None:
                 result = subprocess.run(
                     ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    timeout=12,
                     capture_output=True,
                     creationflags=subprocess.CREATE_NO_WINDOW,
                 )
@@ -688,7 +771,7 @@ class Wizard:
 
             self.app = launch(
                 update, start=self.start_services, archive=self.archive, warn=warn,
-                staged=self.pending_release if update else None,
+                staged=self.pending_release if update else None, checked=True,
             )
             if update:
                 if (
@@ -790,31 +873,28 @@ class Wizard:
                 }
                 self.splash.status(message, progress.get(message, self.splash.target))
                 continue
-            self.busy = False
             if event == "update-check":
+                self.finish_check(*message)
+                continue
+            self.busy = False
+            if event == "update-stopped":
                 release, error = message
-                if error or not release:
-                    self.hide_progress()
                 if error:
+                    self.hide_progress()
+                    self.set_title("Update failed")
                     messagebox.showerror("Auto Update", error)
-                elif not release:
-                    self.set_title("Already up to date")
-                else:
-                    try:
-                        self.stop_owned()
-                        self.worker = None
-                        self.watching = self.running = False
-                        self.stop_tray()
-                        self.pending_release = release
-                        self.begin(True)
-                    except Exception as exc:
-                        self.busy = False
-                        self.hide_progress()
-                        messagebox.showerror("Auto Update", str(exc))
+                    continue
+                self.worker = None
+                self.watching = self.running = False
+                self.stop_tray()
+                self.pending_release = release
+                self.tray_update = True
+                self.begin(True)
                 continue
             if event == "installed":
-                if self.pending_release:
-                    self.pending_release = None
+                self.pending_release = None
+                if self.tray_update:
+                    self.tray_update = False
                     self.begin(False)
                 else:
                     self.configure_link()
@@ -866,6 +946,15 @@ class Wizard:
             )
 
     def close(self, quit_session=False):
+        if self.check:
+            self.end_check()
+            if self.running:
+                self.hide_progress()
+                self.set_title("Update cancelled")
+            else:
+                self.closed = True
+                self.window.destroy()
+            return
         if self.busy:
             return
         if self.running and self.tray and not quit_session:

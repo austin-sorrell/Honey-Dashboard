@@ -129,11 +129,13 @@ def stage(archive, releases, current):
         return target
 
 
-def candidate(root, active):
+def candidate(root, active, cancelled=None):
     updates = root / "updates"
     archive = updates / "Dashboard.zip"
     current = package_version(active)
     releases = root / ".session" / "releases"
+    if cancelled is not None and cancelled.is_set():
+        return None
     if archive.is_file():
         local = stage(archive, releases, current)
         if local:
@@ -143,5 +145,7 @@ def candidate(root, active):
         with tempfile.TemporaryDirectory() as tmp:
             remote = Path(tmp) / "release.zip"
             if download(repo, remote, current):
+                if cancelled is not None and cancelled.is_set():
+                    return None
                 return stage(remote, releases, current)
     return None

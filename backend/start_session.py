@@ -57,7 +57,7 @@ def active_release():
     return ROOT
 
 
-def launch(initialize, start, archive=None, warn=None, staged=None):
+def launch(initialize, start, archive=None, warn=None, staged=None, checked=False):
     import msvcrt
 
     STATE.mkdir(exist_ok=True)
@@ -74,10 +74,10 @@ def launch(initialize, start, archive=None, warn=None, staged=None):
                 raise RuntimeError("Exit Dashboard on the host desktop before installing a ZIP.")
             # Another RDP desktop owns the servers. Never rebuild under its feet.
             return app
-        return prepare_release(app, env, start, archive, warn, staged)
+        return prepare_release(app, env, start, archive, warn, staged, checked)
 
 
-def prepare_release(app, env, start, archive=None, warn=None, staged=None):
+def prepare_release(app, env, start, archive=None, warn=None, staged=None, checked=False):
     from session_updates import stage
 
     try:
@@ -89,7 +89,7 @@ def prepare_release(app, env, start, archive=None, warn=None, staged=None):
             if not update:
                 raise RuntimeError("Select a newer Dashboard ZIP.")
         else:
-            update = candidate(ROOT, app)
+            update = None if checked else candidate(ROOT, app)
         if update:
             start(update, env)
             write(STATE / "active.txt", update.name)

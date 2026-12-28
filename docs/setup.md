@@ -12,6 +12,10 @@ Run **start.bat** from that same folder in each RDP desktop. Assign a distinct s
 
 ## Daily use and updates
 
+During the startup check, **Skip update** continues with the installed version. **×** or **Esc** closes the launcher. The check times out after 15 seconds. Tray **Auto Update** allows 45 seconds, and cancelling it keeps Dashboard running. Once installation begins, let it finish.
+
+If an older launcher cannot check GitHub, exit it and run `start.bat --update` from the installation folder to select a trusted Dashboard.zip without a network check.
+
 Use **start.bat** or the Dashboard shortcut. The launcher moves to the Windows notification area when the worker starts. Right-click the honey icon for status, account settings, logs, ZIP installation or exit. Closing the status window keeps the worker running. Exit the desktop that started the shared services last. Revolution stays open.
 
 When the shared services are stopped, startup checks for a newer **updates/Dashboard.zip** in the installation and then the latest public GitHub release of **austin-sorrell/Honey-Dashboard**. Releases need a tag like **v1.7.1**, matching package version, and a **Dashboard.zip** asset with a GitHub SHA-256 digest. Dashboard stages new files separately, activates them after a successful build and keeps the installed version if the check or build fails. Local ZIPs must come from a trusted source. Keep the installation writable only by trusted users. **Install update ZIP…** in the tray also accepts a newer ZIP directly. Automatic updates do not change Revolution.

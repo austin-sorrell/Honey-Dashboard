@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 21",
+    "Skip or cancel stalled update checks. Startup continues with the installed version after 15 seconds."
+  ],
+  [
     "1.7 Test 20",
     "The Windows wizard stays visible throughout startup and Auto Update, even when you switch windows."
   ],

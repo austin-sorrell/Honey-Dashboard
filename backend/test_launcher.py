@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import Mock, patch
 import zipfile
@@ -18,6 +19,28 @@ class LauncherTests(unittest.TestCase):
         self.enterContext(patch.object(start_session, "STATE", self.root))
         self.app = self.root / "base"
         self.new = self.root / "1.7.1"
+
+    def test_skipped_check_never_retries_during_setup(self):
+        start = Mock()
+        with patch.object(start_session, "candidate") as lookup:
+            result = start_session.prepare_release(self.app, {}, start, checked=True)
+        lookup.assert_not_called()
+        self.assertEqual(result, self.app)
+        start.assert_called_once_with(self.app, {})
+
+    def test_cancelled_download_cannot_stage_a_late_release(self):
+        cancelled = threading.Event()
+
+        def late(*args):
+            cancelled.set()
+            return True
+
+        with patch.object(updates, "package_version", return_value=(1, 7, 0)), \
+             patch.object(updates, "download", side_effect=late), \
+             patch.object(updates, "stage") as stage:
+            self.assertIsNone(updates.candidate(self.root, self.app, cancelled))
+        self.assertTrue(cancelled.is_set())
+        stage.assert_not_called()
 
     def test_offline_launch(self):
         run = Mock()
