@@ -1,6 +1,6 @@
-## Dashboard v1.7 Test 14
+## Dashboard v1.7 Test 15
 
-- Solid controls replace the glass styling on iPhone.
-- The bottom navigation stays visible when swiped down. More still dismisses with a downward swipe.
+- Raised the bottom bar on iPhone to clear the home indicator.
+- Added tap feedback for switching tabs, opening More and choosing an account on supported devices. iOS controls web app haptics.
 
-The repository moved to Honey-Dashboard. For Test 13 or earlier, download Dashboard.zip once and choose Install update ZIP… in the host tray. Reopen the web app on your phone. Future updates use Auto Update.
+Use Auto Update from the Windows tray and reopen Dashboard on your phone.
