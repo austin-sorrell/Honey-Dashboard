@@ -1920,7 +1920,7 @@ summary {
 .shell { background: var(--side); padding-block: 5px; padding-right: 5px; }
 .workspace { min-height: calc(100dvh - 10px); background: var(--bg); border: 1px solid var(--edge); border-radius: 16px; overflow: clip; }
 .panel, .metric-strip, .report-grid { border-radius: 13px; }
-.dashboard-version { display:block; font-size:11px; color:var(--muted); margin: 0 0 5px 9px; }
+.dashboard-version { flex:none; margin-top:auto; padding:12px 22px 16px; font-size:12px; color:var(--muted); }
 .account-picture { width:22px;height:22px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:4px;display:inline-block; }
 .critical-event { outline:1px solid light-dark(#bd3636,#de6d6d);outline-offset:-1px; background:light-dark(#fff1ef,#321e20); }
 .critical-label { display:block;color:light-dark(#a02626,#ffadad);font-size:.75rem; }

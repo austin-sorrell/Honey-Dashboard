@@ -631,6 +631,7 @@ export default function Dashboard() {
               </div>
             ))}
           </nav>
+          <small className="dashboard-version">v{dashboardHistory[0][0]}</small>
           <div
             className="resize-handle"
             role="separator"
