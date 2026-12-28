@@ -1,6 +1,6 @@
 {
   "name": "dashboard",
-  "version": "1.7.23",
+  "version": "1.7.24",
   "description": "Dashboard for Revolution Macro \u00b7 gathering and report sync preview",
   "private": true,
   "scripts": {

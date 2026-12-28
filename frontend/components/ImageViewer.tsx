@@ -63,6 +63,23 @@ export function ImageViewer({
     return () => element.close()
   }, [])
 
+  // The fitted report can be much narrower than its stage on wide screens.
+  useLayoutEffect(() => {
+    if (image.kind !== 'Hourly report') return
+    const stage = viewport.current!
+    const report = picture.current!
+    const viewer = dialog.current!
+    const measure = () => {
+      const gap = stage.offsetLeft + Math.max(0, stage.clientWidth - report.offsetWidth) / 2
+      viewer.style.setProperty('--report-left-center', gap / 2 + 'px')
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(stage)
+    observer.observe(report)
+    measure()
+    return () => observer.disconnect()
+  }, [image])
+
   // Reuse the decoded thumbnail on the first paint, even on a slow connection.
   useLayoutEffect(() => {
     const canvas = placeholder.current!,

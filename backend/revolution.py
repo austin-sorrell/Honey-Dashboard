@@ -32,6 +32,35 @@ CREATE TABLE IF NOT EXISTS rev_sessions(account TEXT, id TEXT, uptime INTEGER, t
 """
 
 
+# Accept explicit outcomes only. Travel targets, attempts and drops don't prove a kill.
+_BUG = (
+    r"Ladybug|Rhino Beetle|Beetle|Mantis|Scorpion|Spider|Werewolf|"
+    r"Vicious Bee|Gifted Vicious Bee|Mondo Chick|King Beetle|Tunnel Bear|"
+    r"Stump Snail|Coconut Crab|Commando Chick|Cave Monster|Mechsquito|"
+    r"Snowbear|Ant|Giant Ant|Army Ant|Flying Ant|Fire Ant|Stick Bug"
+)
+_OUTCOME = re.compile(
+    rf"(?:(?:(?:Bug|Mob|Enemy) (?:Killed|Defeated):\s*|"
+    rf"(?:You |Successfully )?(?:Killed|Defeated)(?: (?:Bug|Mob|Enemy))?:?\s+(?:an? )?)"
+    rf"({_BUG})|({_BUG}) (?:was |has been )?(?:killed|defeated))"
+    r"(?: (?:in |at |@ )([a-z ]{2,40})| \(([a-z ]{2,40})\))?[!.]?",
+    re.I,
+)
+
+
+def kill_summary(body, state):
+    match = _OUTCOME.fullmatch(body)
+    if not match:
+        return body
+    bug = (match[1] or match[2]).title()
+    field = match[3] or match[4]
+    if not field and state.get("category") == "Gathering":
+        task = state.get("task", "")
+        if task.startswith("Gathering: "):
+            field = task[11:].removesuffix(" (Polar Bear)").strip()
+    return f"Bug Killed: {bug}" + (f" in {field}" if field else "")
+
+
 def fingerprint(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -167,6 +196,8 @@ class Reader:
                     continue
                 # A cursor timestamp is not proof of macro activity. Idle debug
                 # output must not move the session clock or refresh its heartbeat.
+                if len(body) <= 220 and not PRIVATE.search(body):
+                    body = kill_summary(body, st)
                 if clock and (
                     pollen_percent(body) is not None
                     or ": stack " in body

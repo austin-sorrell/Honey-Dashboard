@@ -129,8 +129,9 @@ def activity(events):
                 if explicit:
                     bug, field = explicit.groups()
             field = field_name(field) or "No field recorded"
-            add("bugs", bug, field)
-            add("fields", field, bug)
+            count = e.get("occurrences", 1)
+            add("bugs", bug, field, count)
+            add("fields", field, bug, count)
         elif "Quest Completed:" in text:
             bear, quest = text.removeprefix("Starting: Quest: ").split(
                 "Quest Completed:", 1
@@ -357,6 +358,18 @@ def register_gathering(router, db_path, edit_db):
             )
             result = summarize(reversed(events), account, now)
             result["activity"] = activity(events)
+            if len(events) == 20000:
+                # A busy account can exhaust the run-history budget in a few days.
+                kills = await rows(
+                    db,
+                    """SELECT summary, COUNT(*) AS occurrences FROM display_events
+                       WHERE account=? AND ts>=? AND summary GLOB 'Bug Killed:*'
+                       AND kind!='Hourly report' GROUP BY summary""",
+                    (slot, start),
+                )
+                full = activity(kills)
+                for key in ("bugs", "fields"):
+                    result["activity"][key] = full[key]
             result["limited"] = len(events) == 20000 or len(result["runs"]) == 300
             reports = await rows(
                 db,

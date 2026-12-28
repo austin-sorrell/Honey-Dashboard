@@ -68,6 +68,40 @@ class GatheringTests(unittest.TestCase):
             data["tokens"], {"Fruits": {"Strawberry": 4}, "Buffs": {"Focus": 1}}
         )
 
+    def test_incidental_kills(self):
+        data = self.feed(
+            (-70, "Starting Macro"),
+            (-60, "Gathering: Pine Tree Field"),
+            (-59, "Defeated a Mantis!"),
+            (-58, "Bug Killed: Mantis"),
+            (-57, "Killed: Ladybug in Strawberry Field"),
+            (-56, "Killing Bug: Spider"),
+            (-55, "No Bugs Detected"),
+            (-54, "Travelling To: Kill Spider"),
+            (-53, "Werewolf defeated"),
+            (-52, "Macro Paused"),
+            (-51, "Killed Mantis"),
+        )["activity"]
+        self.assertEqual(data["fields"], {
+            "Pine Tree": {"Mantis": 2},
+            "Strawberry": {"Ladybug": 1},
+            "No field recorded": {"Werewolf": 1},
+        })
+        totals = self.db.execute("SELECT totals FROM rev_sessions").fetchone()[0]
+        self.assertEqual(json.loads(totals)["Total Bug Kills"], 4)
+
+    def test_kills_before_history_limit(self):
+        self.feed((-100, "Starting Macro"), (-90, "Bug Killed: Mantis"))
+        with self.db:
+            self.db.executemany(
+                """INSERT INTO events(account,ts,received,summary,kind,raw)
+                   VALUES('Main',?,?,'Honey reading','Revolution','{}')""",
+                [(self.now - 40, self.now)] * 20000,
+            )
+        data = self.client.get("/api/gathering/Main").json()
+        self.assertTrue(data["limited"])
+        self.assertEqual(data["activity"]["bugs"], {"Mantis": {"No field recorded": 1}})
+
     def test_run_pickups(self):
         result = self.feed(
             (-80, "Starting Macro"),

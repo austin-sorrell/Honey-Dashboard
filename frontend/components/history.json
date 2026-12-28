@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 24",
+    "Centered the report timestamp in the left margin and expanded kill tracking during honey runs."
+  ],
+  [
     "1.7 Test 23",
     "Live recognizes pollen capacity readings and labels estimates from the visible in-game meter when logs are missing."
   ],

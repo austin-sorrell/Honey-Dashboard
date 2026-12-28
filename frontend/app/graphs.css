@@ -68,8 +68,11 @@
   .image-viewer:has(.viewer-report-time) .viewer-stage {
     left:calc(110px + var(--safe-left));right:calc(110px + var(--safe-right));
   }
-  .image-viewer:has(.viewer-report-time) .viewer-step.previous {left:calc(34px + var(--safe-left))}
-  .image-viewer:has(.viewer-report-time) .viewer-step.next {right:calc(34px + var(--safe-right))}
+  .viewer-report-time {
+    left:var(--report-left-center, 55px);transform:translateX(-50%);
+  }
+  .image-viewer:has(.viewer-report-time) .viewer-step.previous {left:calc(var(--report-left-center, 55px) - 22px)}
+  .image-viewer:has(.viewer-report-time) .viewer-step.next {right:calc(var(--report-left-center, 55px) - 22px)}
 }
 @media (max-width:800px) {
   .image-viewer:has(.viewer-report-time) .viewer-stage {bottom:calc(60px + var(--safe-bottom))}

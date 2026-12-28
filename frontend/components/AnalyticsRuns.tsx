@@ -298,12 +298,12 @@ function Breakdown({ activity: a }: { activity: Result['activity'] }) {
               />
               <span>
                 <small>{key === 'bugs' ? 'Kills' : key}</small>
-                <strong>{count.toLocaleString()}</strong>
+                <strong>{key === 'bugs' && !count ? '—' : count.toLocaleString()}</strong>
               </span>
             </summary>
             {!count ? (
               <small>
-                No {key === 'bugs' ? 'kills' : key} reported in this period.
+                {key === 'bugs' ? 'No confirmed kills in the log. Incidental kills can go unreported.' : 'No ' + key + ' reported in this period.'}
               </small>
             ) : key === 'bugs' ? (
               <div className="break-cols">
