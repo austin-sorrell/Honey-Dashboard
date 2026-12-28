@@ -1,7 +1,5 @@
-## Dashboard v1.7 Test 21
+## Dashboard v1.7 Test 22
 
-- Skip the startup update check, or close with × or Esc.
-- A stalled check falls back to the installed version after 15 seconds at startup. Auto Update allows 45 seconds and can be cancelled without stopping Dashboard.
-- Keep the wizard responsive while stopping services to install an update.
+Auto Update now recognizes the previous GitHub repository name and checks the permanent repository ID when a download path changes. Package digest and version verification still apply.
 
-Exit and restart Dashboard once after installing. If Test 20 cannot check for updates, download Dashboard.zip and use start.bat --update from your existing installation folder.
+If an old launcher says “Unexpected update asset URL”, download Dashboard.zip once. Right-click the honey icon in the host PC’s notification area, choose Install update ZIP… and select the ZIP without extracting it. Exit Dashboard and reopen the original start.bat once installation finishes.
