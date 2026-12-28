@@ -15,6 +15,12 @@ BALLOON = re.compile(
     r"^(?::honey:\s*)?Balloon Honey:\s*(\d{1,24}(?:,\d{3}){0,6}(?:\.\d{1,8})?)([KMBTQ]?)\s*$",
     re.I,
 )
+PICKUP = re.compile(
+    r"(?:Token Collected|Collected Tokens?|Picked Up Token|Item Collected|Collected Item|Picked Up(?: Item)?|Item Gain):\s*"
+    r"([a-z -]{2,30}?)(?:\s*:?\s*[x×+]([\d,]{1,11}))?"
+    r"(?:\s*[,·|(-]?\s*Total:?\s*([\d,]{1,20}(?:\.\d{1,3})?[KMBTQ]?)\)?)?",
+    re.I,
+)
 PRIVATE = re.compile(
     r"https?://|cookie|token|password|webhook|roblosecurity|[A-Za-z]:\\|[a-z0-9_-]{40,}",
     re.I,
@@ -385,21 +391,17 @@ class Reader:
                 return
         honey = re.match(r"Detected Honey: ([\d,]{1,26})(?:\s|$)", b)
         # Only accept explicitly named game pickups, never arbitrary token strings.
-        pickup = re.fullmatch(
-            r"(?:Token Collected|Collected Token|Picked Up Token|Collected Tokens?):\s*([A-Za-z ]{2,30}?)(?:\s+[x×](\d{1,5}))?",
-            b,
-            re.I,
-        )
+        pickup = PICKUP.fullmatch(b)
         if pickup and s.get("running"):
-            from gathering import token_group
+            from gathering import pickup_name, token_group
 
-            if token_group(pickup[1]):
-                self.event(
-                    s,
-                    t,
-                    f"Token Collected: {pickup[1]} ×{int(pickup[2] or 1)}",
-                    "Revolution",
-                )
+            name = pickup_name(pickup[1])
+            amount = (pickup[2] or "1").replace(",", "")
+            if token_group(name) and amount.isdecimal() and 0 < int(amount) < 10**9:
+                summary = f"Token Collected: {name.title()} ×{int(amount)}"
+                if pickup[3]:
+                    summary += " · Total: " + pickup[3].replace(",", "").upper()
+                self.event(s, t, summary, "Revolution")
             return
         if len(b) > 220 or PRIVATE.search(b):
             return

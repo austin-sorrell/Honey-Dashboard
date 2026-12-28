@@ -59,6 +59,10 @@ TOKEN_GROUPS = {
         "magic bean",
         "jelly beans",
         "royal jelly",
+        "snowflake", "moon charm", "gingerbread bear", "treat", "star treat",
+        "micro converter", "field dice", "loaded dice", "smooth dice",
+        "bitterberry", "neonberry", "star jelly", "atomic treat", "cloud vial",
+        "honeysuckle", "purple potion", "super smoothie", "marshmallow bee", "ant pass",
     ),
     "Eggs": (
         "egg",
@@ -75,10 +79,38 @@ TOKEN_GROUPS = {
 }
 
 
+# Keep the same vocabulary for the log reader, Tokens and Run history.
+TOKEN_NAMES = {name: group for group, names in TOKEN_GROUPS.items() for name in names}
+ITEM_NAMES = {
+    name for name, group in TOKEN_NAMES.items()
+    if group not in ("Buffs", "Token link")
+    and name not in ("fruit", "fruits", "egg", "eggs", "wax", "waxes",
+                     "consumable", "consumables", "gumdrop", "tickets")
+}
+ALIASES = {name + "s": name for name in ITEM_NAMES}
+ALIASES.update({"blueberries": "blueberry", "strawberries": "strawberry",
+                "royal jellies": "royal jelly", "gumdrop": "gumdrops",
+                "bitterberries": "bitterberry", "neonberries": "neonberry",
+                "micro-converter": "micro converter"})
+
+
+def pickup_name(name):
+    key = name.strip().lower()
+    return ALIASES.get(key, key)
+
+
 def token_group(name):
-    return next(
-        (group for group, items in TOKEN_GROUPS.items() if name.lower() in items), None
-    )
+    return TOKEN_NAMES.get(pickup_name(name))
+
+
+def token_event(text):
+    if not text.startswith("Token Collected: "):
+        return None
+    name, _, quantity = text[17:].partition(" ×")
+    count, _, total = quantity.partition(" · Total: ")
+    if token_group(name) and count.isdecimal() and 0 < len(count) <= 9:
+        return pickup_name(name), int(count), total or None
+    return None
 
 
 def activity(events):
@@ -104,11 +136,9 @@ def activity(events):
                 "Quest Completed:", 1
             )
             add("quests", bear.strip() or "Completed", quest.strip() or "Quest")
-        elif text.startswith("Token Collected: "):
-            name, _, amount = text[17:].partition(" ×")
-            group = token_group(name)
-            if group and amount.isdecimal():
-                add("tokens", group, name, int(amount))
+        elif pickup := token_event(text):
+            name, amount, _ = pickup
+            add("tokens", TOKEN_NAMES[name], name.title(), amount)
     return stats
 
 
@@ -178,6 +208,7 @@ def summarize(events, account, now):
                 converted=False,
                 flags=[],
                 steps=[],
+                items={},
                 baseline=e["session"],
                 sampled=e.get("sampled"),
                 initial=e["uptime"],
@@ -236,6 +267,15 @@ def summarize(events, account, now):
             r["flags"].append(b.split(":")[0])
         if b.startswith("Finished Converting"):
             r["converted"] = True
+        pickup = token_event(b)
+        if pickup and pickup[0] in ITEM_NAMES:
+            if r["gathering"]:
+                name, gain, total = pickup
+                item = r["items"].setdefault(name, {"gain": 0})
+                item["gain"] += gain
+                # Never carry a stale inventory reading across a later pickup.
+                item["total"] = total
+            continue
         if b != "Honey reading":
             r["steps"].append(dict(ts=ts, text=b.split("\n")[0]))
         if b.startswith(

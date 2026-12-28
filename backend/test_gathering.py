@@ -68,6 +68,50 @@ class GatheringTests(unittest.TestCase):
             data["tokens"], {"Fruits": {"Strawberry": 4}, "Buffs": {"Focus": 1}}
         )
 
+    def test_run_pickups(self):
+        result = self.feed(
+            (-80, "Starting Macro"),
+            (-76, "Token Collected: Strawberry x4"),
+            (-70, "Gathering: Pine Tree"),
+            (-67, "Token Collected: Blueberry x30"),
+            (-65, "Picked Up: Blueberries +30 (Total: 326.5K)"),
+            (-64, "Token Collected: Sunflower Seed ×16"),
+            (-63, "Collected Item: Snowflake +8 | Total: 2,500"),
+            (-62, "Collected Token: Focus"),
+            (-61, "Token Collected: secret x99"),
+            (-60, "Gathering Finished"),
+            (-57, "Token Collected: Blueberry x3"),
+            (-54, "Converting Backpack"),
+            (-53, "Token Collected: Ticket x7"),
+            (-50, "Gathering: Pine Tree"),
+            (-47, "Item Gain: Blueberry +3 Total: 326503"),
+            (-46, "Token Collected: blueberry"),
+            (-45, "Collected Tokens: Tickets x1"),
+            (-44, "Macro Stopped"),
+            (-42, "Token Collected: Ticket x5"),
+        )
+        last, first = result["runs"]
+        self.assertEqual(first["items"], {
+            "blueberry": {"gain": 60, "total": "326.5K"},
+            "sunflower seed": {"gain": 16, "total": None},
+            "snowflake": {"gain": 8, "total": "2500"},
+        })
+        self.assertEqual(last["items"], {
+            "blueberry": {"gain": 4, "total": None},
+            "ticket": {"gain": 1, "total": None},
+        })
+        self.assertEqual(result["activity"]["tokens"]["Fruits"]["Blueberry"], 67)
+
+    def test_pickups_outlive_timeline(self):
+        result = self.feed(
+            (-99, "Starting Macro"), (-98, "Gathering: Bamboo"),
+            *((i, "Picked Up Token: Royal Jelly") for i in range(-90, -10)),
+            (-8, "Gathering: Clover"),
+        )
+        empty, earlier = result["runs"]
+        self.assertFalse(empty["items"])
+        self.assertEqual(earlier["items"]["royal jelly"]["gain"], 80)
+
     def test_live_stops_scrolling(self):
         self.feed(
             (-45, "Starting Macro"),

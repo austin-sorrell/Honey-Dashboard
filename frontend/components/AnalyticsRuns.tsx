@@ -42,6 +42,7 @@ type Run = {
   gain: number | null
   flags: string[]
   steps: Event[]
+  items?: Record<string, { gain: number; total: string | null }>
   live: boolean
   open: boolean
   converted: boolean
@@ -71,42 +72,50 @@ function Timeline({ events }: { events: Event[] }) {
     </ol>
   )
 }
-function RunDetail({
-  run,
-  account,
-  reload,
-}: {
-  run: Run
-  account: Account
-  reload: () => void
-}) {
-  const [profile, set] = useState(run.origin === 'Edited' ? run.profile : '')
-  const [state, msg] = useState('')
-  async function save() {
-    msg('Saving…')
-    try {
-      const r = await fetch('/api/gathering/' + account + '/' + run.id, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile }),
-      })
-      if (!r.ok) throw Error()
-      reload()
-      msg('Saved')
-    } catch {
-      msg('Could not save. Use letters, numbers, spaces or a hyphen.')
-    }
-  }
+const inventoryCount = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 2,
+})
+
+function RunDetail({ run }: { run: Run }) {
+  const items = Object.entries(run.items ?? {}).sort(
+    ([a, x], [b, y]) => y.gain - x.gain || a.localeCompare(b),
+  )
+  const count = items.reduce((n, [, item]) => n + item.gain, 0)
   return (
     <div className="gr-detail">
-      <small>
-        {stamp(run.start)} · {run.purpose} ·{' '}
-        {run.origin === 'Default'
-          ? 'Pattern unconfirmed'
-          : run.origin === 'Log'
-            ? 'From Revolution'
-            : 'Manually labeled'}
-      </small>
+      <div className="gr-loot-head">
+        <strong>Items picked up</strong>
+        {count > 0 && <span>+{count.toLocaleString('en-US')}</span>}
+      </div>
+      {items.length ? (
+        <table className="gr-loot" aria-label={run.field + ' pickups'}>
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col">Gain</th>
+              <th scope="col" title="Reported inventory after the last pickup">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map(([name, { gain, total }]) => (
+              <tr key={name}>
+                <th scope="row">
+                  <span>
+                    <img src={'/pickups/' + name.replaceAll(' ', '-') + '.webp'}
+                      loading="lazy" alt="" width={24} height={24} />
+                    {name.replace(/\b[a-z]/g, c => c.toUpperCase())}
+                  </span>
+                </th>
+                <td>+{gain.toLocaleString('en-US')}</td>
+                <td title={total ?? 'Inventory total unavailable'}>
+                  {!total ? '—' : /^\d+$/.test(total) ? inventoryCount.format(Number(total)) : total}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <small>No item pickups recorded for this run.</small>}
       <Timeline events={run.steps} />
       {run.converted && !run.open && run.gain == null && (
         <p>
@@ -114,42 +123,10 @@ function RunDetail({
           calculations.
         </p>
       )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void save()
-        }}
-      >
-        <label>
-          Profile for this run
-          <input
-            value={profile}
-            placeholder="Use automatic label"
-            maxLength={48}
-            list="gr-profiles"
-            onChange={(e) => {
-              set(e.target.value)
-              msg('')
-            }}
-          />
-        </label>
-        <datalist id="gr-profiles">
-          {['Kettle', 'AI - Polar Bear', 'AI - Red hive'].map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </datalist>
-        <button className="subtle-btn" disabled={state === 'Saving…'}>
-          Save
-        </button>
-      </form>
-      <small role="status">
-        {state ||
-          'Labels only affect Dashboard. Clear the name to restore automatic labeling.'}
-      </small>
     </div>
   )
 }
-function Runs({ d, reload }: { d: Result; reload: () => void }) {
+function Runs({ d }: { d: Result }) {
   const [filter, setFilter] = useState('All runs'),
     [field, choose] = useState('All fields'),
     [limit, more] = useState(10)
@@ -237,7 +214,7 @@ function Runs({ d, reload }: { d: Result; reload: () => void }) {
             </div>
             <ChevronDown size={16} />
           </summary>
-          <RunDetail account={r.owner} run={r} reload={reload} />
+          <RunDetail run={r} />
         </details>
       ))}
       {runs.length > limit && (
@@ -434,7 +411,7 @@ export default function AnalyticsRuns({
             </small>
           )}
           <Breakdown activity={data.activity} />
-          <Runs d={data} reload={() => refresh((x) => x + 1)} />
+          <Runs d={data} />
         </>
       )}
     </div>
