@@ -112,6 +112,29 @@ class LauncherTests(unittest.TestCase):
         ):
             self.assertTrue(updates.download(updates.DEFAULT_REPO, path, (1, 7, 0)))
 
+        with patch(
+            "urllib.request.urlopen", side_effect=[io.BytesIO(meta), io.BytesIO(data)]
+        ):
+            self.assertTrue(updates.download(updates.LEGACY_REPO, path, (1, 7, 0)))
+
+        renamed = updates.DEFAULT_REPO.split("/")[0] + "/Dashboard-Renamed"
+        moved = meta.replace(updates.DEFAULT_REPO.encode(), renamed.encode())
+        info = json.dumps({"id": updates.REPO_ID, "full_name": renamed}).encode()
+        with patch("urllib.request.urlopen", side_effect=[
+            io.BytesIO(moved), io.BytesIO(info), io.BytesIO(data)
+        ]) as request:
+            self.assertTrue(updates.download(updates.DEFAULT_REPO, path, (1, 7, 0)))
+            self.assertIn(f"/repositories/{updates.REPO_ID}", request.call_args_list[1].args[0])
+
+        for bad in ({"id": 1, "full_name": renamed},
+                    {"id": updates.REPO_ID, "full_name": updates.DEFAULT_REPO}):
+            with patch("urllib.request.urlopen", side_effect=[
+                io.BytesIO(moved), io.BytesIO(json.dumps(bad).encode())
+            ]) as request:
+                with self.assertRaises(ValueError):
+                    updates.download(updates.DEFAULT_REPO, path, (1, 7, 0))
+                self.assertEqual(request.call_count, 2)
+
     def test_same_version_source_change_requires_build(self):
         web = self.root / "frontend"
         web.mkdir()

@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 22",
+    "Auto Update recognizes the previous repository name and verifies renamed GitHub releases."
+  ],
+  [
     "1.7 Test 21",
     "Skip or cancel stalled update checks. Startup continues with the installed version after 15 seconds."
   ],

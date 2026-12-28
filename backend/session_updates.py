@@ -19,6 +19,8 @@ def reserved_name(name):
 
 
 DEFAULT_REPO = "austin-sorrell/Honey-Dashboard"
+LEGACY_REPO = "austin-sorrell/Natro-Macro-Dashboard"
+REPO_ID = 1495390580
 MAX_BYTES = 32 * 1024 * 1024
 
 
@@ -39,8 +41,9 @@ def download(repo, destination, current):
     if not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
         raise ValueError("Set DASHBOARD_RELEASE_REPO to owner/repository.")
     endpoint = f"repos/{repo}"
-    if repo == DEFAULT_REPO:
-        endpoint = "repositories/1495390580"
+    official = repo.casefold() in (DEFAULT_REPO.casefold(), LEGACY_REPO.casefold())
+    if official:
+        endpoint = f"repositories/{REPO_ID}"
     with urllib.request.urlopen(
         f"https://api.github.com/{endpoint}/releases/latest", timeout=4
     ) as response:
@@ -53,8 +56,22 @@ def download(repo, destination, current):
             "Release needs a Dashboard.zip asset with a GitHub SHA-256 digest."
         )
     url = asset["browser_download_url"]
-    if not url.startswith(f"https://github.com/{repo}/releases/download/"):
-        raise ValueError("Unexpected update asset URL.")
+    # A repository rename changes the download path but not the repository ID.
+    # Confirm the new name independently before accepting a different path.
+    path = f"/releases/download/{release['tag_name']}/Dashboard.zip"
+    expected = DEFAULT_REPO if official else repo
+    if official and url != f"https://github.com/{expected}{path}":
+        with urllib.request.urlopen(
+            f"https://api.github.com/repositories/{REPO_ID}", timeout=4
+        ) as response:
+            metadata = json.load(response)
+        expected = metadata.get("full_name", "")
+        if (metadata.get("id") != REPO_ID
+                or not re.fullmatch(r"[\w-]+/[\w.-]+", expected)
+                or expected.split("/")[0].casefold() != DEFAULT_REPO.split("/")[0].casefold()):
+            raise ValueError("Cannot confirm the Dashboard repository. Update cancelled.")
+    if url != f"https://github.com/{expected}{path}":
+        raise ValueError("Unexpected update asset URL. Check the repository or use Install update ZIP.")
     with urllib.request.urlopen(url, timeout=15) as res:
         content = res.read(MAX_BYTES + 1)
     if (

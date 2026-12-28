@@ -1,5 +1,5 @@
 const prefix = 'dashboard-'
-const cacheName = prefix + '1.7.21-test-21'
+const cacheName = prefix + '1.7.22-test-22'
 const assets = ['/offline.html', '/manifest.json', '/dashboard.png?v=white1', '/apple-touch-icon.png?v=white1', '/icon-180.png?v=white1', '/icon-192.png?v=white1', '/icon-512.png?v=white1']
 
 self.addEventListener('install', event => {
