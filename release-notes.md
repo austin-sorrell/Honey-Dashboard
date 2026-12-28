@@ -1,6 +1,8 @@
-## Dashboard v1.7 Test 15
+## Dashboard v1.7 Test 16
 
-- Raised the bottom bar on iPhone to clear the home indicator.
-- Added tap feedback for switching tabs, opening More and choosing an account on supported devices. iOS controls web app haptics.
+- Live honey tooltips abbreviate large numbers. Nectar icons stay still while tokens spin.
+- Graphs show the report time and date beside the image or between the phone controls.
+- Event log rows line up and screenshot previews fill their frames.
+- Hardware fans target 80% faster rotation with a frame-rate safeguard.
 
-Use Auto Update from the Windows tray and reopen Dashboard on your phone.
+Select Auto Update in the Windows tray to install.
