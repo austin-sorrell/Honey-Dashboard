@@ -1,7 +1,35 @@
 """Dashboard loading surface and Windows notification area controls."""
 
-from math import exp, sin
+from math import cos, exp, sin
+import struct
+from time import monotonic
+import zlib
 import tkinter as tk
+
+
+def soft_light(master, width, height, rgb, opacity, tilt=0):
+    """Build one soft RGBA spot at startup, before Pillow is installed."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+
+    # Precompute the falloff. Each layer fades to clear before its edges.
+    colors = [bytes((*rgb, round(opacity * exp(-6 * i / 1024)))) for i in range(1024)]
+    colors.append(bytes(4))
+    xs = [2 * x / width - 1 for x in range(width)]
+    columns = [(round(1024 * x * x), tilt * x) for x in xs]
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        v = 2 * y / height - 1
+        raw.extend(b"".join(
+            colors[min(1024, h + round(1024 * (v + offset) ** 2))]
+            for h, offset in columns
+        ))
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+           + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
+    return tk.PhotoImage(master=master, data=png, format="png")
 
 
 class Splash(tk.Canvas):
@@ -9,28 +37,20 @@ class Splash(tk.Canvas):
         super().__init__(
             window, width=560, height=320, highlightthickness=0, bg="#090a0c"
         )
-        # Draw once using Tk so first launch works before Pillow is installed.
-        glow = tk.PhotoImage(width=560, height=320)
-        rows = []
-        for y in range(320):
-            row = []
-            for x in range(560):
-                band = y - 122 + 44 * sin(x / 101 - 2)
-                a = exp(-(((x - 403) / 156) ** 2) - (band / 74) ** 2)
-                b = exp(-(((x - 362) / 110) ** 2) - ((band - 10) / 34) ** 2)
-                c = exp(-(((x - 128) / 145) ** 2) - ((y - 77) / 112) ** 2)
-                row.append(
-                    "#%02x%02x%02x"
-                    % (
-                        round(9 + 120 * a + 92 * b + 10 * c),
-                        round(10 + 42 * a + 57 * b + 15 * c),
-                        round(12 + 13 * a + 18 * b + 21 * c),
-                    )
-                )
-            rows.append("{" + " ".join(row) + "}")
-        glow.put(" ".join(rows))
-        self.glow = glow
-        self.create_image(0, 0, anchor="nw", image=glow)
+        # Reuse the same soft edges for every frame, moving only canvas items.
+        self.lights = [
+            soft_light(self, 600, 440, (36, 51, 68), 90),
+            soft_light(self, 720, 380, (188, 61, 12), 170, .22),
+            soft_light(self, 420, 280, (227, 77, 19), 157, -.28),
+            soft_light(self, 410, 180, (255, 145, 58), 168, .32),
+        ]
+        self.create_image(108, 72, image=self.lights[0])
+        self.halo, self.lobe, self.core = [
+            self.create_image(0, 0, image=light) for light in self.lights[1:]
+        ]
+        self.motion_job = None
+        self.bind("<Map>", self.start_motion)
+        self.bind("<Unmap>", self.stop_motion)
         self.text = self.create_text(
             28, 269, anchor="sw", font=("Segoe UI", 11), fill="white", width=504
         )
@@ -40,6 +60,24 @@ class Splash(tk.Canvas):
         )
         self.job = None
         self.position = 0
+
+    def start_motion(self, event):
+        if self.motion_job is None:
+            self.move_lights()
+
+    def move_lights(self):
+        t = monotonic()
+        x = 353 + 76 * sin(.61 * t)
+        y = 121 + 29 * cos(.83 * t)
+        self.coords(self.halo, x + 50, y - 9)
+        self.coords(self.lobe, x + 83 * cos(1.09 * t), y + 36 * sin(.91 * t))
+        self.coords(self.core, x - 47 * cos(.92 * t), y + 21 * sin(1.27 * t))
+        self.motion_job = self.after(33, self.move_lights)
+
+    def stop_motion(self, event=None):
+        if self.motion_job is not None:
+            self.after_cancel(self.motion_job)
+            self.motion_job = None
 
     def show(self, message, fraction):
         if not self.winfo_manager() or fraction < self.position:
@@ -64,6 +102,7 @@ class Splash(tk.Canvas):
         )
 
     def hide(self):
+        self.stop_motion()
         if self.job is not None:
             self.after_cancel(self.job)
             self.job = None
