@@ -1,5 +1,7 @@
-## Dashboard v1.7 Test 20
+## Dashboard v1.7 Test 21
 
-The Windows wizard stays above other windows during startup and Auto Update, including the initial update check. It returns to the tray when ready and shows any setup errors.
+- Skip the startup update check, or close with × or Esc.
+- A stalled check falls back to the installed version after 15 seconds at startup. Auto Update allows 45 seconds and can be cancelled without stopping Dashboard.
+- Keep the wizard responsive while stopping services to install an update.
 
-After installing this update, exit and reopen Dashboard once to load the new launcher.
+Exit and restart Dashboard once after installing. If Test 20 cannot check for updates, download Dashboard.zip and use start.bat --update from your existing installation folder.
