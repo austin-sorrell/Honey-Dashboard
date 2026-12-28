@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 25",
+    "Releases opens Revolution Macro first and flags verified Windows updates with a red dot."
+  ],
+  [
     "1.7 Test 24",
     "Centered the report timestamp in the left margin and expanded kill tracking during honey runs."
   ],

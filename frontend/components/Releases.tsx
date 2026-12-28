@@ -17,8 +17,54 @@ type Release = {
     >
   >
 }
-export function Releases() {
-  const [macro, setMacro] = useState(false)
+export function useReleaseFeed(locked: boolean) {
+  const [data, setData] = useState<{
+    items: Release[]; installed?: string; outdated?: boolean; cached?: boolean
+  }>({ items: [] })
+  const [busy, setBusy] = useState(true)
+  const [err, setErr] = useState(false)
+  const [epoch, setEpoch] = useState(0)
+  useEffect(() => {
+    if (locked) return
+    const ctl = new AbortController()
+    let pending = false
+    async function check(refresh = false) {
+      if (pending || document.hidden) return
+      pending = true
+      setBusy(true)
+      try {
+        const res = await fetch('/api/releases?refresh=' + refresh, {
+          signal: ctl.signal, cache: 'no-store',
+        })
+        if (!res.ok) throw Error()
+        const next = await res.json()
+        if (!ctl.signal.aborted) {
+          setData(next)
+          setErr(false)
+        }
+      } catch {
+        if (!ctl.signal.aborted) setErr(true)
+      } finally {
+        pending = false
+        if (!ctl.signal.aborted) setBusy(false)
+      }
+    }
+    const poll = () => void check()
+    void check(epoch > 0)
+    const timer = setInterval(poll, 300000)
+    document.addEventListener('visibilitychange', poll)
+    return () => {
+      ctl.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', poll)
+    }
+  }, [epoch, locked])
+  return { ...data, outdated: !err && data.outdated, busy, err, refresh: () => setEpoch(n => n + 1) }
+}
+type ReleaseFeed = ReturnType<typeof useReleaseFeed>
+
+export function Releases({ feed }: { feed: ReleaseFeed }) {
+  const [macro, setMacro] = useState(true)
   return (
     <>
       <div className="account-tabs">
@@ -29,7 +75,7 @@ export function Releases() {
           Revolution Macro
         </button>
       </div>
-      {macro ? <MacroReleases /> : <DashboardHistory />}
+      {macro ? <MacroReleases feed={feed} /> : <DashboardHistory />}
     </>
   )
 }
@@ -82,35 +128,9 @@ function DashboardHistory() {
   )
 }
 
-function MacroReleases() {
-  const [items, setItems] = useState<Release[]>([]),
-    [epoch, setEpoch] = useState(0),
-    [busy, setBusy] = useState(true),
-    [cached, setCached] = useState(false),
-    [err, setErr] = useState(false),
-    [query, setQuery] = useState(''),
-    [sort, setSort] = useState('newest')
-  useEffect(() => {
-    const ctl = new AbortController()
-    setBusy(true)
-    fetch('/api/releases?refresh=' + (epoch > 0), { signal: ctl.signal })
-      .then((r) => {
-        if (!r.ok) throw Error()
-        return r.json()
-      })
-      .then((d) => {
-        setItems(d.items)
-        setCached(Boolean(d.cached))
-        setErr(false)
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted) setErr(true)
-      })
-      .finally(() => {
-        if (!ctl.signal.aborted) setBusy(false)
-      })
-    return () => ctl.abort()
-  }, [epoch])
+function MacroReleases({ feed }: { feed: ReleaseFeed }) {
+  const { items, busy, cached, err, refresh, installed, outdated } = feed
+  const [query, setQuery] = useState(''), [sort, setSort] = useState('newest')
   useWarning(err, 'GitHub releases are unavailable. Use Refresh to retry.')
   const filtered = items.filter((r) =>
     (r.name + ' ' + r.tag_name).toLowerCase().includes(query.toLowerCase()),
@@ -120,12 +140,14 @@ function MacroReleases() {
     <>
       <div className="view-toolbar">
         <span>
-          {cached ? 'Saved GitHub releases' : 'nosyliam / revolution-macro'}
+          {installed ? 'Installed ' + installed : busy ? 'Checking version…' : 'Installed version unknown'}
+          {outdated && ' · Update available'}
+          {cached && ' · Saved releases'}
         </span>
         <button
           className="subtle-btn"
           disabled={busy}
-          onClick={() => setEpoch(epoch + 1)}
+          onClick={refresh}
         >
           <RefreshCw size={14} />
           {busy ? 'Loading…' : 'Refresh'}

@@ -44,7 +44,7 @@ import type {
 } from '../components/model'
 
 import { AccountNames, useAccountName } from '../components/AccountNames'
-import { Releases } from '../components/Releases'
+import { Releases, useReleaseFeed } from '../components/Releases'
 import { Overview, Analytics, gathering } from '../components/SummaryViews'
 import { AccountPicture } from '../components/AccountPicture'
 import dashboardHistory from '../components/history.json'
@@ -284,6 +284,10 @@ export default function Dashboard() {
     [dataKey, setDataKey] = useState(''),
     [error, setError] = useState(false),
     [locked, setLocked] = useState(false)
+  const releases = useReleaseFeed(locked)
+  const updateDot = releases.outdated && (
+    <i className="release-dot" role="img" aria-label="Revolution update available" title="Revolution update available" />
+  )
   useWarning(error,'Telemetry server unavailable. Retrying…')
   const [greeting, setGreeting] = useState('Welcome')
   useEffect(() => {
@@ -570,6 +574,7 @@ export default function Dashboard() {
                       }}>
                       <Icon size={20} strokeWidth={1.7}/>
                       {v}
+                      {v === 'Releases' && updateDot}
                       {view === v && <Check size={17}/>}
                     </a>
                   )
@@ -625,6 +630,7 @@ export default function Dashboard() {
                     >
                       <Icon size={16} />
                       <span>{v}</span>
+                      {v === 'Releases' && updateDot}
                     </a>
                   )
                 })}
@@ -790,7 +796,7 @@ export default function Dashboard() {
                   />
                 )}
 
-                {view === 'Releases' && <Releases />}
+                {view === 'Releases' && <Releases feed={releases} />}
                 {view === 'Event Logs' && (
                   <>
                     <div className="view-toolbar">

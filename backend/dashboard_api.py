@@ -13,7 +13,8 @@ from itsdangerous import BadSignature
 from pydantic import BaseModel, Field
 from storage import NOTICE_FILTER, connect, rows
 from telemetry import ACCOUNTS
-from macro_releases import stable_releases
+from macro_releases import stable_releases, installed_status
+from starlette.concurrency import run_in_threadpool
 
 Slot = Literal["Main", "Alt1", "Alt2", "Alt3", "Alt4"]
 
@@ -154,11 +155,15 @@ def install_routes(app, db_path, data_dir, authorized, signer):
 
     cached = {}
 
+    async def release_response(items, saved=False):
+        status = await run_in_threadpool(installed_status, items)
+        return {"items": items, **status, "cached": saved}
+
     @router.get("/releases")
     async def releases(request: Request, refresh: bool = False):
         now = time.monotonic()
         if cached and now - cached["at"] < (15 if refresh else 1800):
-            return {"items": cached["items"]}
+            return await release_response(cached["items"])
         try:
             items = []
             page = 1
@@ -174,18 +179,12 @@ def install_routes(app, db_path, data_dir, authorized, signer):
                 page += 1
             items = stable_releases(items)
             cached.update(at=now, items=items)
-            return {"items": items}
+            return await release_response(items)
         except httpx.HTTPError:
             if cached:
-                return {"items": cached["items"], "cached": True}
-            return {
-                **json.loads(
-                    Path(__file__)
-                    .with_name("releases.json")
-                    .read_text(encoding="utf-8")
-                ),
-                "cached": True,
-            }
+                return await release_response(cached["items"], True)
+            saved = json.loads(Path(__file__).with_name("releases.json").read_text(encoding="utf-8"))
+            return await release_response(saved["items"], True)
 
     client_id = os.getenv("DISCORD_CLIENT_ID")
     secret = os.getenv("DISCORD_CLIENT_SECRET")

@@ -2380,3 +2380,11 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
 .shell .range-switch {border-radius:999px;padding:3px;align-items:center}
 .shell .range-switch button[type=button] {border-radius:999px;font:500 12px/18px var(--ui);font-variant-numeric:tabular-nums;min-width:38px;padding:4px 8px;transition:background-color .15s ease-out,color .15s ease-out}
 .shell .range-switch button[aria-pressed=true] {box-shadow:none;color:var(--ink)}
+
+.release-dot {
+  flex: 0 0 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #ff453a;
+}
