@@ -247,7 +247,9 @@ function Plot({
             }}
           >
             <b>
-              {nearest[1].toLocaleString('en-US', { maximumFractionDigits: 2 })}
+              {kind === 'honey' && Math.abs(nearest[1]) >= 1000
+                ? compact(nearest[1])
+                : nearest[1].toLocaleString('en-US', { maximumFractionDigits: 2 })}
               {kind === 'pollen' ? '%' : kind === 'honey' ? ' / s' : '×'}
             </b>
             <span>
@@ -417,10 +419,10 @@ export function Live({ account }: { account: Account }) {
                   background: `conic-gradient(${['#9acbe7', '#b396cd', '#daa3c2', '#96cb9e', '#cc8373'][i]} ${v ?? 0}%,var(--edge) 0)`,
                 }}
               >
-                <Token
-                  id={n.toLowerCase()}
-                  name={n}
-                  value={v == null ? undefined : v + '%'}
+                <img
+                  src={'/effects/' + n.toLowerCase() + '.png'}
+                  alt={n + ' · ' + (v == null ? 'No report' : v + '%')}
+                  style={{ opacity: v == null ? 0.55 : 1 }}
                 />
               </span>
             )

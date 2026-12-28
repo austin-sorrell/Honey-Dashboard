@@ -156,19 +156,12 @@
   -webkit-text-stroke: 2px #111;
   paint-order: stroke fill;
 }
-.lm-ring .lm-token {
+.lm-ring img {
   width: 23px;
   height: 23px;
-}
-.lm-ring .lm-coin {
-  --radius: 11.5px;
-}
-.lm-ring img {
+  border-radius: 50%;
   padding: 3px;
   background: var(--panel);
-}
-.lm-ring strong {
-  display: none;
 }
 .lm-coin img + img {
   transform: rotateY(180deg) translateZ(2.5px);
@@ -342,16 +335,13 @@
   .lm-status > div:last-child {
     justify-content: start;
   }
-  .lm-ring .lm-coin {
-    --radius: 9.5px;
-  }
   .lm-plot footer span:nth-child(even) {
     display: none;
   }
   .lm header div {
     font-size: 10px;
   }
-  .lm .lm-ring .lm-token {
+  .lm .lm-ring img {
     width: 19px;
     height: 19px;
   }

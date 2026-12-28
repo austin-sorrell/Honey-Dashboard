@@ -55,3 +55,27 @@
 .shell .image-viewer .viewer-image[data-zoomed=true] {cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .shell .image-viewer .viewer-image[data-zoomed=true]:active {cursor:grabbing}
 .image-viewer .viewer-image img {-webkit-user-drag:none;pointer-events:none}
+
+.graph-latest time {font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.viewer-report-time {
+  position:absolute;left:calc(12px + var(--safe-left));top:calc(50% + 32px);
+  display:grid;gap:2px;width:88px;padding:8px 0;text-align:center;
+  font-size:13px;font-variant-numeric:tabular-nums;color:#c4c4ca;
+  background:#202023;border:1px solid #ffffff20;border-radius:12px;pointer-events:none;
+}
+.viewer-report-time strong {font-size:15px;color:#fff}
+@media (min-width:801px) {
+  .image-viewer:has(.viewer-report-time) .viewer-stage {
+    left:calc(110px + var(--safe-left));right:calc(110px + var(--safe-right));
+  }
+  .image-viewer:has(.viewer-report-time) .viewer-step.previous {left:calc(34px + var(--safe-left))}
+  .image-viewer:has(.viewer-report-time) .viewer-step.next {right:calc(34px + var(--safe-right))}
+}
+@media (max-width:800px) {
+  .image-viewer:has(.viewer-report-time) .viewer-stage {bottom:calc(60px + var(--safe-bottom))}
+  .image-viewer:has(.viewer-report-time) .viewer-step {top:auto;bottom:calc(8px + var(--safe-bottom));transform:none}
+  .viewer-report-time {
+    top:auto;bottom:calc(8px + var(--safe-bottom));left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;width:max-content;height:44px;padding:0 12px;
+  }
+}

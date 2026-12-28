@@ -9,11 +9,11 @@
 .view-event-logs :is(th,td) {border-color:var(--edge);padding-block:12px}
 .view-event-logs th {color:var(--muted);font-size:12px;background:light-dark(#f6f6f7,#1b1a1d)}
 .view-event-logs td {font-size:14px;line-height:1.5}
-.view-event-logs .numeric {color:var(--ink);font-size:13px}
+.view-event-logs .numeric {line-height:21px;color:var(--ink);font-size:13px}
 .view-event-logs .numeric small {font-size:12px;color:var(--muted)}
-.view-event-logs .event-summary {max-width:none;color:var(--ink)}
+.view-event-logs .event-summary {display:block;max-width:none;color:var(--ink)}
 .view-event-logs .account-tag,.view-event-logs .kind {
-  background:none;border:0;padding:0;gap:8px;font-size:13px;color:var(--muted);font-weight:400;
+  display:flex;align-items:center;line-height:21px;background:none;border:0;padding:0;gap:8px;font-size:13px;color:var(--muted);font-weight:400;
 }
 .view-event-logs .account-tag {color:var(--ink);font-weight:500}
 .view-event-logs .event-row td:not(:nth-child(3)) {width:1%;white-space:nowrap}

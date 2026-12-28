@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react'
 import { useAccountName } from './AccountNames'
-import { stamp, type Account } from './model'
+import { clock, dateText, stamp, type Account } from './model'
 
 type ImageDetails = {
   url: string
@@ -241,6 +241,12 @@ export function ImageViewer({
           })}
         </button>
       </div>
+      {image.kind === 'Hourly report' && (
+        <time className="viewer-report-time" dateTime={new Date(image.ts * 1000).toISOString()}>
+          <strong>{clock(image.ts)}</strong>
+          {dateText(image.ts)}
+        </time>
+      )}
       {gallery.length > 1 && (
         <>
           <button

@@ -595,8 +595,6 @@ export function Gallery({
   }
 
   const older = page?.items.filter(r=>r.id!==latest?.id&&!removed.includes(r.id)) ?? []
-  const day = (ts:number) => Math.floor((ts - 5*3600) / 86400) // Dashboard reports use fixed EST.
-  const today = day(Date.now()/1000)
   function remove(report:Report, featured=false) {
     if (report.url.startsWith('/api/sample-report')) return null
     return <button data-sensitive className="graph-delete" title="Delete report"
@@ -615,7 +613,8 @@ export function Gallery({
   return <>
     <div className="graphs-layout">
       <section className="panel graph-latest">
-        <header><h2>Latest hourly report</h2>{latest && remove(latest,true)}</header>
+        <header><div><h2>Latest hourly report</h2>
+          {latest && <time dateTime={new Date(latest.ts*1000).toISOString()}>{stamp(latest.ts)}</time>}</div>{latest && remove(latest,true)}</header>
         {latestPage?.sync && <small className="report-caption">Revolution Macro · Discord sync · {latestPage.sync}</small>}
         {latest ? preview(latest,true) : <p className="table-empty">{!latestPage?'Loading latest report…':latestPage.sync==='Not connected'?'Connect this account’s Revolution hourly report channel under Macro Accounts → Discord.':'Waiting for a Revolution hourly graph. Check the hourly report webhook for this account.' }</p>}
       </section>
@@ -630,7 +629,7 @@ export function Gallery({
             {preview(report)}
             <footer>
               <time dateTime={new Date(report.ts*1000).toISOString()} title={stamp(report.ts)}>
-                {(date || day(report.ts)!==today) && dateText(report.ts)+' · '}{clock(report.ts)}
+                {dateText(report.ts)} · {clock(report.ts)}
               </time>
               {remove(report)}
             </footer>

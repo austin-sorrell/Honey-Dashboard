@@ -2002,10 +2002,10 @@ summary {
 .screenshot-panel .panel-head {padding:0 0 12px;align-items:center}
 .screenshot-panel figure {margin:0;min-width:0}
 .screenshot-panel figure button {display:block;width:100%;background:#101113;cursor:zoom-in;overflow:hidden;border-radius:7px}
-.screenshot-panel img {width:100%;max-height:60vh;object-fit:contain;display:block}
+.screenshot-panel img {width:100%;height:auto;display:block}
 .screenshot-panel figcaption {font-family:var(--mono);font-size:11px;margin-top:6px}
 .shot-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:15px}
-.shot-grid img {aspect-ratio:16/9;object-fit:contain}
+.shot-grid img {aspect-ratio:16/9;object-fit:cover}
 .app-modal:has(.enlarged-shot) {max-width:96vw}
 .enlarged-shot {max-height:72vh;max-width:90vw;object-fit:contain}
 

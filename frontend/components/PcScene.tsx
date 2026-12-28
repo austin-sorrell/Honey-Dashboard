@@ -299,7 +299,7 @@ export function PcScene({ stage }: { stage: RefObject<HTMLDivElement | null> }) 
     function draw(now: number) {
       tick = 0
       if (document.hidden || !visible || !host.dataset.loaded) return
-      if (now - last < 1000 / (dragging ? 60 : 24) - 1) {
+      if (now - last < 1000 / 60 - 1) {
         schedule()
         return
       }
@@ -322,8 +322,8 @@ export function PcScene({ stage }: { stage: RefObject<HTMLDivElement | null> }) 
         // Stay below half a blade spacing per frame to avoid apparent reversal.
         for (const rotor of rotors) {
           if (rotor.name.startsWith('RotorX'))
-            rotor.rotation.x += Math.min(.337, delta * (rotor.name === 'RotorX4' ? 7.8 : 7.1))
-          else rotor.rotation.y -= Math.min(.232, delta * 5.4)
+            rotor.rotation.x += Math.min(.337, delta * (rotor.name === 'RotorX4' ? 14.04 : 12.78))
+          else rotor.rotation.y -= Math.min(.232, delta * 9.72)
         }
       }
       controls.update(delta)
