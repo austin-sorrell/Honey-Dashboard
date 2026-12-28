@@ -109,6 +109,7 @@ class Wizard:
         win = self.window
         win.withdraw()
         win.overrideredirect(loading)
+        win.attributes("-topmost", loading)
         if loading:
             width, height = 560, 320
         else:
@@ -123,6 +124,18 @@ class Wizard:
         win.geometry(f"{width}x{height}+{x}+{y}")
         win.deiconify()
         win.lift()
+
+    def show_progress(self, message, fraction):
+        self.busy = True
+        self.splash.show(message, fraction)
+        # Keep one window visible across the check, install and launch phases.
+        if not self.splash.winfo_ismapped() or not self.window.overrideredirect():
+            self.position(True)
+
+    def hide_progress(self):
+        self.window.attributes("-topmost", False)
+        self.window.withdraw()
+        self.splash.hide()
 
     def choose_update(self):
         file = filedialog.askopenfilename(
@@ -157,7 +170,7 @@ class Wizard:
 
     def start_tray(self):
         if self.tray and self.tray.poll() is None:
-            self.window.withdraw()
+            self.hide_progress()
             return
         try:
             with self.log.open("a", encoding="utf-8") as log:
@@ -217,8 +230,7 @@ class Wizard:
             self.tray_ready = True
             self.set_title(self.heading.cget("text"))
             if self.watching:
-                self.window.withdraw()
-                self.splash.hide()
+                self.hide_progress()
             else:
                 self.position()
         elif cmd == "show":
@@ -235,7 +247,7 @@ class Wizard:
             if not any(p is not self.worker and p.poll() is None for p in self.processes):
                 self.set_title("Run Auto Update on the host desktop")
                 return
-            self.busy = True
+            self.show_progress("Checking for updates…", 0.05)
             self.set_title("Checking for updates…")
             threading.Thread(target=self.check_update, daemon=True).start()
         elif cmd == "update":
@@ -557,16 +569,13 @@ class Wizard:
         self.last_update = update
         if not update:
             self.watching = False
-        self.busy = True
         self.primary.config(state="disabled")
 
         self.setup = update
-        self.splash.show(
+        self.show_progress(
             "Checking for updates…" if update else "Starting Dashboard…",
             0.09 if update else 0.76,
         )
-        if not self.splash.winfo_ismapped():
-            self.position(True)
         threading.Thread(target=self.work, args=(update,), daemon=True).start()
 
     def start_services(self, app, env):
@@ -766,7 +775,7 @@ class Wizard:
                 self.heading.config(text=title)
                 self.set_title(title)
                 self.description.config(text=data[1])
-                if self.tray_ready and self.tray and self.splash.winfo_ismapped():
+                if not self.busy and self.tray_ready and self.tray and self.splash.winfo_ismapped():
                     self.splash.status(self.status_line(), 1)
                 continue
             if event == "status":
@@ -784,6 +793,8 @@ class Wizard:
             self.busy = False
             if event == "update-check":
                 release, error = message
+                if error or not release:
+                    self.hide_progress()
                 if error:
                     messagebox.showerror("Auto Update", error)
                 elif not release:
@@ -797,6 +808,8 @@ class Wizard:
                         self.pending_release = release
                         self.begin(True)
                     except Exception as exc:
+                        self.busy = False
+                        self.hide_progress()
                         messagebox.showerror("Auto Update", str(exc))
                 continue
             if event == "installed":
@@ -808,6 +821,7 @@ class Wizard:
                 continue
             if event == "ready":
                 self.running = True
+                self.window.attributes("-topmost", False)
                 self.splash.status("Dashboard is ready", 1)
                 webbrowser.open(URL)
                 self.heading.config(
@@ -852,15 +866,10 @@ class Wizard:
             )
 
     def close(self, quit_session=False):
-        if self.running and self.tray and not quit_session:
-            self.window.withdraw()
-            self.splash.hide()
-            return
         if self.busy:
-            messagebox.showinfo(
-                "Setup in progress",
-                "Setup is running. You can minimize this window while it finishes.",
-            )
+            return
+        if self.running and self.tray and not quit_session:
+            self.hide_progress()
             return
         if self.processes:
             if not messagebox.askyesno(

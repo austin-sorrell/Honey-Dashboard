@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 20",
+    "The Windows wizard stays visible throughout startup and Auto Update, even when you switch windows."
+  ],
+  [
     "1.7 Test 19",
     "The Windows wizard now has a softly animated orange glow that pauses when hidden."
   ],
