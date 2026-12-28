@@ -1,23 +1,47 @@
 # Dashboard
 
-A local Windows dashboard for monitoring Revolution Macro across separate Windows desktops. This independent preview builds on the Bloom dashboard. It reads logs and requests images from the visible Roblox window. It never edits Revolution, sends keys, controls movement or attempts to rejoin Roblox.
+Monitor [Revolution Macro](https://github.com/nosyliam/revolution-macro/releases) across up to five Windows sessions on one PC. See which accounts are gathering, how much honey each session has earned, and when each account last reported.
 
-**start.bat** handles setup, automatic release checks and daily startup for each Windows desktop. The honey icon in the notification area opens Dashboard, shows status, changes the linked account or EXE, installs a trusted ZIP and exits the session.
+[Download Dashboard for Windows](https://github.com/austin-sorrell/Honey-Dashboard/releases/latest/download/Dashboard.zip) · [Setup guide](docs/setup.md) · [iPhone setup](ios/README.md) · [Release notes](https://github.com/austin-sorrell/Honey-Dashboard/releases)
 
-[Windows setup and verification](docs/setup.md) · [iPhone](ios/README.md)
+<p align="center">
+  <img src="docs/laptop.png" width="96%" alt="Dashboard Overview showing session honey, time by activity, and four accounts with their current fields and hourly rates">
+</p>
 
-## Data sources
+## Get started
 
-- Each worker follows one selected folder. A shared SQLite database holds account settings, event history, readings and log positions. Workers store a digest of the selected path in SQLite. The path itself stays in the Windows profile.
-- Session honey is the accumulated positive change in accepted balance readings since observation began. Large discontinuities need confirmation and reset the baseline. This can miss genuine large gains. The hourly rate uses measured active time after the first minute. A pause or a gap over 90 seconds contributes no elapsed time. Log timestamps use the worker’s local Windows time.
-- Graphs displays original Revolution hourly report images imported from each configured Discord channel. No reports are generated from honey samples. The gallery shows the channel sync status.
-- The analytics page requests a window capture at most once per five seconds per viewed account. It checks both game labels and gold text before saving a crop. Different Roblox scaling, hidden windows, minimized sessions and disconnected RDP displays may prevent capture. Live screenshots are separate and requested on demand.
-- My Analytics tracks Kettle cycles, quest runs, profile comparisons, field checks, kills and recognized token pickups. Optional read-only Discord sync imports hourly report images and structured buff, nectar and planter values. Missing data stays unavailable. See [setup](docs/setup.md) for source limits and configuration.
+1. Install Python 3.11 or newer with the Windows launcher and Tcl/Tk, plus Node.js LTS with npm.
+2. Extract **Dashboard.zip** to a permanent folder. Run **start.bat**, select **Main**, and link your Revolution Macro executable or log folder.
+3. For each additional Remote Desktop session, run **start.bat** from the same folder and choose a different account slot.
 
-## Compatibility
+Right-click the honey icon in the Windows notification area to open Dashboard, change account settings, or select **Auto Update**. Dashboard updates leave Revolution Macro unchanged.
 
-One active Revolution log and one Roblox window per Windows desktop. Multi-account relay in a single log is unsupported. The initial read covers up to the latest 8 MiB of the newest log. A replaced or truncated file begins fresh observation. Up to 512 KiB is processed per poll. A log rotation may split a running session. Log messages can change between releases.
+## Monitoring
 
-The integration uses public [Revolution releases](https://github.com/nosyliam/revolution-macro/releases), [capture documentation](https://revolutionmacro.com/docs/settings/capture-and-diagnostics/), [hotkey documentation](https://revolutionmacro.com/docs/settings/hotkeys/), [Discord documentation](https://revolutionmacro.com/docs/settings/discord-webhook-and-bot/) and log format examples from [Cobalt](https://github.com/WickedSoftworks/cobalt). The release repository did not expose the full application implementation. No macro binaries or private credentials are bundled.
+| Page | What you can check |
+| --- | --- |
+| **Overview** | Compare account status, current field, honey per hour, and the age of each reading. |
+| **My Analytics** | Review individual runs, balloon refreshes, kills, quests, tokens, and available buff and nectar readings. |
+| **Live & Screenshots** | Follow incoming readings and events in Live. Request a capture of the selected Roblox window in Screenshots. |
+| **Graphs** | Browse and zoom original hourly report images from Revolution Macro. [Connect a Discord report channel](docs/setup.md#optional-hourly-report-sync) for each account. Local logs alone cannot supply these images. |
+| **Commands** | Check an account or request a screenshot. [Optional shortcuts](docs/setup.md#commands) can send configured keys to the selected Windows desktop. |
+| **Hardware** | View host sensor readings alongside the 3D PC model. |
 
-The Windows launcher and real RDP capture require on-device verification. The regression suite uses synthetic logs and HUD images. From the backend directory run `.venv\Scripts\python.exe -m unittest -v`.
+## On iPhone
+
+<p align="center">
+  <img src="docs/overview.png" width="35%" alt="iPhone Overview with account tabs, session honey and time breakdown">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/accounts.png" width="35%" alt="Macro Accounts on iPhone showing linked profiles, heartbeat times and account controls">
+</p>
+<p align="center"><sub>Desktop and phone previews use the current web interface with sample accounts.</sub></p>
+
+Keep Dashboard running on the PC. Follow the [private access instructions](docs/setup.md#access-and-recovery), then open your trusted HTTPS address in Safari and choose **Share → Add to Home Screen**. Never forward ports 3000 or 8000 to the internet.
+
+## How readings work
+
+Each Windows session follows one Revolution log and captures one visible Roblox window. The local collector stores readings, account settings, and event history in SQLite. Minimized windows and disconnected Remote Desktop sessions can interrupt captures.
+
+Session honey counts positive changes in the observed balance. Large jumps require confirmation, so genuine gains can be missed. The hourly rate uses active time after the first minute and excludes pauses and gaps longer than 90 seconds. See [measurement details](docs/setup.md#my-analytics-and-live).
+
+Dashboard is an independent project. Revolution Macro and Discord credentials are not included.
