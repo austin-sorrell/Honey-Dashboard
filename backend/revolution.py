@@ -151,7 +151,7 @@ class Reader:
                 return
             if not row or row[0] != self.key or not st.get("last"):
                 self.clear()
-            from monitor import observe as record_live
+            from monitor import observe as record_live, pollen_percent
 
             for clock, level, body in records:
                 t = line_time(clock, anchor) if clock else anchor
@@ -168,13 +168,11 @@ class Reader:
                 # A cursor timestamp is not proof of macro activity. Idle debug
                 # output must not move the session clock or refresh its heartbeat.
                 if clock and (
-                    ": stack " in body
+                    pollen_percent(body) is not None
+                    or ": stack " in body
                     or body.startswith(
                         (
                             "Balloon Honey:",
-                            "Pollen:",
-                            "Backpack:",
-                            "Detected Backpack:",
                             "Starting Macro",
                             "Macro Stopped",
                             "Macro Paused",
@@ -184,7 +182,6 @@ class Reader:
                             "Walk:",
                             "Key Press:",
                             "Detected Honey:",
-                            "Detected Pollen:",
                             "Converting ",
                             "Finished Converting",
                             "Travelling To:",

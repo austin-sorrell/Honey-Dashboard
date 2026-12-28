@@ -27,6 +27,25 @@ BUFFS = {
 }
 
 
+_AMOUNT = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_POLLEN = re.compile(
+    rf"(?:Detected )?(?:Pollen|Backpack)(?: Fill)?\s*:\s*({_AMOUNT})\s*(?:%.*|/\s*({_AMOUNT})(?:\s*\(\d+(?:\.\d+)?\s*%\))?)\s*$",
+    re.I,
+)
+
+
+def pollen_percent(body):
+    match = _POLLEN.fullmatch(body)
+    if not match:
+        return None
+    amount = float(match[1].replace(",", ""))
+    if not match[2]:
+        return amount if amount <= 100 else None
+    capacity = float(match[2].replace(",", ""))
+    if 0 <= amount <= capacity < float("inf") and capacity > 0:
+        return round(amount / capacity * 100, 2)
+
+
 def sample(reader, s, t, key, value):
     reader.db.execute(
         "INSERT OR REPLACE INTO live_samples VALUES(?,?,?,?,?)",
@@ -46,12 +65,8 @@ def observe(reader, s, t, b):
             if delta == t - prev[0]:
                 sample(reader, s, t, "honey", (s["session"] - prev[1]) / delta)
             s["rate_base"] = [t, s["session"], s["uptime"]]
-    elif b.startswith(
-        ("Detected Pollen:", "Pollen:", "Backpack:", "Detected Backpack:")
-    ):
-        match = re.match(r"[^:]+:\s*(\d+(?:\.\d+)?)%", b)
-        if match and float(match[1]) <= 100:
-            sample(reader, s, t, "pollen", float(match[1]))
+    elif (percentage := pollen_percent(b)) is not None:
+        sample(reader, s, t, "pollen", percentage)
     elif ": stack " in b or b.startswith(("Pulse started ", "Buff: ")):
         match = re.fullmatch(
             r"(?:Buff: |Pulse started )?([A-Za-z ]+)(?:: stack -?\d+ -> | stack=|: )(-?\d+(?:\.\d+)?)(?:x| until=.*)?",

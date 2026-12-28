@@ -141,6 +141,39 @@ class GatheringTests(unittest.TestCase):
         self.assertEqual(series["pollen"][0][1], 40)
         self.assertEqual(series["popstar"][0][1], 2)
 
+    def test_pollen_sources(self):
+        from live_capture import record_meter
+        from hud import find_bars
+        from PIL import ImageDraw
+
+        self.feed(
+            (-200, "Starting Macro"),
+            (-170, "Backpack Fill: 0 %"),
+            (-150, "Detected Pollen: 1,500 / 3,000"),
+            (-135, "Backpack: 1/0"),
+            (-130, "Pollen: 101%"),
+            (-125, "Pollen: 55"),
+            (-1, "Gathering: Pine Tree"),
+        )
+        image = Image.new("RGB", (800, 480), "#4cb859")
+        d = ImageDraw.Draw(image)
+        for x, word in [(107, "Honey"), (405, "Pollen")]:
+            d.rectangle((x, 48, x + 293, 71), fill="#adadad")
+            d.text((x + 1, 52), word, fill="#111111", font_size=14)
+        d.text((170, 53), "747,843,100", fill="#ffda51", font_size=14)
+        for offset, width in [(-140, 50), (-50, 0), (-40, 111), (-30, 222)]:
+            d.rectangle((463, 48, 684, 71), fill="#575757")
+            if width:
+                d.rectangle((463, 48, 462 + width, 71), fill="#44bb33")
+            d.text((470, 52), "1,500 / 3,000", fill="white", font_size=14)
+            record_meter(self.db, "Main", self.now + offset, find_bars(image))
+        d.rectangle((500, 48, 540, 71), fill="#575757")
+        record_meter(self.db, "Main", self.now - 20, find_bars(image))
+        self.db.commit()
+        readings = self.client.get("/api/monitor/Main").json()["series"]["pollen"]
+        self.assertEqual([r[1] for r in readings], [0, 50, 0, 50, 100])
+        self.assertEqual(readings[-1][2], "Meter estimate")
+
     def test_default_pause_and_quest(self):
         out = self.feed(
             (-210, "Starting Macro"),

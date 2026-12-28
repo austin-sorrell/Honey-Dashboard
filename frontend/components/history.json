@@ -1,5 +1,9 @@
 [
   [
+    "1.7 Test 23",
+    "Live recognizes pollen capacity readings and labels estimates from the visible in-game meter when logs are missing."
+  ],
+  [
     "1.7 Test 22",
     "Auto Update recognizes the previous repository name and verifies renamed GitHub releases."
   ],

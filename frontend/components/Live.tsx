@@ -231,7 +231,7 @@ function Plot({
           ))}
         </footer>
       )}
-      {!points.length && large && <em>Waiting for {kind} samples</em>}
+      {!points.length && large && <em>{kind === 'pollen' ? 'No pollen readings this hour. Keep the in-game meter visible.' : 'Waiting for honey samples'}</em>}
       {nearest && (
         <>
           <div className="lm-rule" style={{ left: x(nearest) / 10 + '%' }}>
@@ -247,6 +247,7 @@ function Plot({
             }}
           >
             <b>
+              {nearest[2] === 'Meter estimate' && '≈'}
               {kind === 'honey' && Math.abs(nearest[1]) >= 1000
                 ? compact(nearest[1])
                 : nearest[1].toLocaleString('en-US', { maximumFractionDigits: 2 })}
@@ -339,6 +340,7 @@ export function Live({ account }: { account: Account }) {
   const { series, now, metrics, report, frame } = data
   const current = (id: string) => {
     const p = series[id]?.at(-1)
+    if (id === 'pollen' && p?.[2] === 'Meter estimate') return undefined
     return p && now - p[0] <= 90 ? p[1] : undefined
   }
   const running = data.state === 'Running' && !error
@@ -440,6 +442,7 @@ export function Live({ account }: { account: Account }) {
             <section key={k}>
               <header>
                 {k === 'honey' ? 'Honey / sec' : 'Pollen (%)'}
+                {k === 'pollen' && series.pollen?.at(-1)?.[2] === 'Meter estimate' && <small>Estimated from meter</small>}
                 {k === 'honey' && (
                   <div>
                     {Object.entries(phases).map(([n, c]) => (

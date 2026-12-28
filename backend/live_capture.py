@@ -70,6 +70,22 @@ def capture():
     return output.getvalue()
 
 
+def record_meter(db, slot, now, frame):
+    from hud import pollen_meter
+
+    if db.execute(
+        """SELECT 1 FROM live_samples WHERE account=? AND key='pollen'
+           AND ts>=? AND phase!='Meter estimate' LIMIT 1""", (slot, now - 90)
+    ).fetchone():
+        return
+    value = pollen_meter(frame)
+    if value is not None:
+        db.execute(
+            "INSERT OR IGNORE INTO live_samples VALUES(?,?,'pollen',?,'Meter estimate')",
+            (slot, now, value),
+        )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("slot", choices=["Main", "Alt1", "Alt2", "Alt3", "Alt4"])
@@ -179,6 +195,7 @@ def main():
                                 "INSERT OR REPLACE INTO honey_frames VALUES(?,?,?,?,'image/png')",
                                 (slot, now, now, frame),
                             )
+                            record_meter(db, slot, now, frame)
                 except (OSError, ValueError, sqlite3.Error, RuntimeError, TypeError):
                     pass
         task = db.execute(

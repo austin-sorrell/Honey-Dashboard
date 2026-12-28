@@ -84,3 +84,42 @@ def find_bars(image):
     out = BytesIO()
     stacked.save(out, format="PNG")
     return out.getvalue() if valid_hud(out.getvalue()) else None
+
+
+def pollen_meter(frame):
+    """Estimate fill only on the standard validated 294px game HUD."""
+    if not valid_hud(frame):
+        return None
+    with Image.open(BytesIO(frame)) as image:
+        rgb = image.convert("RGB")
+    pixels = rgb.load()
+
+    def column(x):
+        # Ignore white counter glyphs. Require agreement across most rows.
+        votes = {"rim": 0, "empty": 0, "fill": 0}
+        for y in range(43, 65):
+            r, g, b = pixels[x, y]
+            if max(r, g, b) - min(r, g, b) < 16:
+                if 135 <= g <= 220:
+                    votes["rim"] += 1
+                elif 65 <= g <= 112:
+                    votes["empty"] += 1
+            elif max(r, g) >= 125 and max(r, g) - b > 55:
+                votes["fill"] += 1
+        return next((key for key, count in votes.items() if count >= 12), None)
+
+    if column(53) != "rim" or column(285) != "rim":
+        return None
+    track = [column(x) for x in range(54, 285)]
+    while track and track[0] == "rim":
+        track.pop(0)
+    while track and track[-1] == "rim":
+        track.pop()
+    if not 216 <= len(track) <= 228 or "rim" in track or track.count(None) > 18:
+        return None
+    # A valid bar is a single colored prefix followed by gray.
+    left = len(track) - track[::-1].index("fill") if "fill" in track else 0
+    right = track.index("empty") if "empty" in track else len(track)
+    if left > right or right - left > 6:
+        return None
+    return round(50 * (left + right) / len(track))
