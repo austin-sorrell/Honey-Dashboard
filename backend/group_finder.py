@@ -13,6 +13,20 @@ TYPES = {"puff-run", "sprout-party", "windy-bee", "stickbug", "retro-swarm",
          "chill", "macro-server", "private-server"}
 
 
+def requirements(opts):
+    for rule in (opts.get("requirements") or [])[:32]:
+        def valid(value):
+            return isinstance(value, str) and re.fullmatch(r"[a-z0-9_-]{1,48}", value)
+
+        if not isinstance(rule, dict) or not valid(rule.get("kind")):
+            continue
+        minimum = rule.get("min")
+        yield dict(kind=rule["kind"], preferred=rule.get("level") == "preferred",
+                   target=rule.get("target") if valid(rule.get("target")) else "",
+                   minimum=minimum if isinstance(minimum, int) else None,
+                   choices=[v for v in (rule.get("any_of") or [])[:24] if valid(v)])
+
+
 def listing(row):
     g = row["group"]
     if (g["visibility"] != "visible" or g.get("hidden_at") or g["type"] not in TYPES
@@ -24,6 +38,7 @@ def listing(row):
         if re.fullmatch("[a-z-]{1,32}", s["kind"])
     ]
     opts = g.get("options") or {}
+    rules = list(requirements(opts))
     field = opts.get("field")
     if not slots and isinstance(field, str) and re.fullmatch("[a-z-]{1,32}", field):
         slots.append(dict(field=field, filled=1, capacity=1))
@@ -37,9 +52,10 @@ def listing(row):
         players=int(players), capacity=capacity, slots=slots,
         full=g["status"] == "full" or (capacity > 0 and int(players) >= capacity),
         approval=g["join_mode"] == "approval", active=int(g["last_activity_at"]),
+        rules=rules, claimable=bool(row.get("slots")),
         level=int(g.get("min_hive_level") or 0),
-        preferred=any(r.get("kind") == "hive_level" and r.get("level") == "preferred"
-                      for r in opts.get("requirements") or []),
+        preferred=any(r.get("kind") == "hive_level" and r["preferred"]
+                      for r in rules),
     )
 
 

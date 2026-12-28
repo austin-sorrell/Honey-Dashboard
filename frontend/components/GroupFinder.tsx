@@ -1,7 +1,13 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   ArrowUpRight,
+  User,
+  Bookmark,
+  Plus,
+  X,
+  Copy as CopyIcon,
+  SlidersHorizontal,
   Bug,
   ChevronRight,
   Coffee,
@@ -46,6 +52,8 @@ type Group = {
   active: number
   level: number
   preferred: boolean
+  rules: Rule[]
+  claimable: boolean
   slots: { field: string; filled: number; capacity: number }[]
 }
 type Feed = {
@@ -70,11 +78,638 @@ function age(t: number) {
         : Math.floor(s / 86400) + 'd'
 }
 
-function Listing({ g }: { g: Group }) {
+type Rule = {
+  kind: string
+  target: string
+  minimum: number | null
+  preferred: boolean
+  choices: string[]
+}
+type Profile = Record<string, string>
+const planters = [
+  'Plastic',
+  'Blue Clay',
+  'Red Clay',
+  'Tacky',
+  'Pesticide',
+  'Heat Treated',
+  'Hydroponic',
+  'Petal',
+  'Planter of Plenty',
+  'Festive',
+  'Ticket',
+]
+const numeric = [
+  'hive_level',
+  'bee_count',
+  'hive_slots',
+  'gifted_count',
+  'digital_bee_drives',
+]
+const ranks = 'bronze silver gold diamond supreme'
+const gear: Record<string, string> = {
+  hive_color: 'blue red white mixed',
+  mask: 'honey bubble fire gummy diamond demon',
+  collector: 'porcelain_dipper petal_wand tide_popper dark_scythe gummyballer',
+  sprinkler:
+    'basic_sprinkler silver_soakers golden_gushers diamond_drenchers supreme_saturator',
+  star_amulet: ranks,
+  star_passive:
+    'pop_star scorching_star gummy_star star_saw star_shower guiding_star',
+  cog_amulet: ranks,
+  quest_policy: 'no_quests polar_bear_only no_bug_run quests_allowed',
+  mondo: 'off on 60s 120s',
+  gather_interrupt: 'on off',
+  boosting: 'allowed not_allowed',
+  field: [...fields].join(' '),
+}
+const pretty = (s: string) =>
+  s.replace(/[_-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+function icon(v: string) {
+  const src = fields.has(v)
+    ? '/items/' + v + '.png'
+    : planters.includes(v)
+      ? '/effects/' +
+        v.toLowerCase().replaceAll(' ', '') +
+        (v === 'Planter of Plenty' ? '' : 'planter') +
+        '.png'
+      : ''
+  return src ? <img src={src} width="27" height="27" alt="" /> : null
+}
+function ruleText(r: Rule) {
+  return [
+    pretty(r.target || r.kind),
+    r.minimum !== null ? r.minimum + '+' : '',
+    r.choices.map(pretty).join(' / '),
+    r.preferred ? ' · Preferred' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+function meets(r: Rule, p: Profile) {
+  const v = p[r.kind]
+  if (!v || r.target) return undefined
+  if (r.minimum !== null && numeric.includes(r.kind))
+    return Number(v) >= r.minimum
+  if (r.choices.length && gear[r.kind])
+    return r.choices.some((x) =>
+      v.split(',').includes(x === 'pine' ? 'pine-tree' : x),
+    )
+}
+function match(g: Group, p: Profile) {
+  const required = g.rules.filter((r) => !r.preferred).map((r) => meets(r, p))
+  return required.includes(false)
+    ? 'Unmet'
+    : required.includes(undefined)
+      ? 'Check profile'
+      : required.length
+        ? 'Matches'
+        : ''
+}
+function link(g: Group) {
+  return host + types[g.type][1] + '?groupId=' + g.id
+}
+
+function Panel({
+  title,
+  close,
+  children,
+  modal = false,
+}: {
+  title: string
+  close: () => void
+  children: React.ReactNode
+  modal?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={'gf gf-dialog ' + (modal ? 'gf-modal' : '')}
+      aria-label={title}
+      onCancel={(e) => {
+        e.stopPropagation()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <div className="gf-inner">
+        <header>
+          <strong>{title}</strong>
+          <button aria-label="Close" onClick={close}>
+            <X size={16} />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+function Tiles({
+  items,
+  value,
+  set,
+  multi = false,
+}: {
+  items: string[]
+  value: string
+  set: (s: string) => void
+  multi?: boolean
+}) {
+  const selected = value.split(',').filter(Boolean)
+  return (
+    <div className="gf-tiles">
+      {items.map((v) => (
+        <button
+          key={v}
+          aria-pressed={selected.includes(v)}
+          onClick={() =>
+            set(
+              (selected.includes(v)
+                ? selected.filter((x) => x !== v)
+                : multi
+                  ? [...selected, v]
+                  : [v]
+              ).join(','),
+            )
+          }
+        >
+          {icon(v)}
+          {pretty(v)}
+        </button>
+      ))}
+    </div>
+  )
+}
+function ProfileEditor({
+  profile,
+  save,
+  close,
+}: {
+  profile: Profile
+  save: (p: Profile) => void
+  close: () => void
+}) {
+  const [p, set] = useState(profile)
+  const change = (k: string, v: string) => set({ ...p, [k]: v })
+  return (
+    <Panel title="Game Profile" close={close}>
+      <section>
+        <p>
+          Compare public requirements on this device. The board verifies
+          eligibility when you join.
+        </p>
+        <div className="gf-nums">
+          {numeric.map((k) => (
+            <label key={k}>
+              {pretty(k)}
+              <input
+                type="number"
+                min="0"
+                value={p[k] || ''}
+                onChange={(e) => change(k, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        {Object.entries(gear).map(([k, options]) => (
+          <div key={k}>
+            {k === 'quest_policy' && (
+              <>
+                <h3>Planters</h3>
+                <div className="gf-nums">
+                  {planters.map((v) => (
+                    <label key={v}>
+                      {icon(v)}
+                      {v}
+                      <input
+                        type="number"
+                        min="0"
+                        value={p[v] || ''}
+                        onChange={(e) => change(v, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <h3>Macro playstyle</h3>
+              </>
+            )}
+            <h4>{pretty(k)}</h4>
+            <Tiles
+              items={options.split(' ')}
+              value={p[k] || ''}
+              set={(v) => change(k, v)}
+              multi={k === 'field' || k === 'star_passive'}
+            />
+          </div>
+        ))}
+        <label>
+          Playstyle note
+          <input
+            value={p.note || ''}
+            maxLength={240}
+            onChange={(e) => change('note', e.target.value)}
+          />
+        </label>
+      </section>
+      <footer>
+        <button className="gf-blue" onClick={() => save(p)}>
+          Save profile
+        </button>
+      </footer>
+    </Panel>
+  )
+}
+function Copy({ value, label }: { value: string; label: string }) {
+  const [result, set] = useState('')
+  return (
+    <>
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value)
+            set('Copied')
+          } catch {
+            set('Select to copy')
+          }
+        }}
+      >
+        <CopyIcon size={14} />
+        {result || label}
+      </button>
+      {result === 'Select to copy' && (
+        <textarea readOnly value={value} onFocus={(e) => e.target.select()} />
+      )}
+    </>
+  )
+}
+function Application({
+  g,
+  p,
+  close,
+}: {
+  g: Group
+  p: Profile
+  close: () => void
+}) {
+  const slots = g.claimable ? g.slots.filter((s) => s.filled < s.capacity) : []
+  const [slot, setSlot] = useState(slots[0]?.field || ''),
+    [plant, setPlant] = useState(''),
+    [note, setNote] = useState(p.note || '')
+  return (
+    <Panel
+      modal
+      title={g.approval ? 'Apply to join' : 'Join group'}
+      close={close}
+    >
+      <section>
+        {slots.length > 0 && (
+          <>
+            <h4>Claim slot</h4>
+            <Tiles
+              items={slots.map((s) => s.field)}
+              value={slot}
+              set={setSlot}
+            />
+          </>
+        )}
+        {g.type === 'puff-run' && (
+          <>
+            <h4>Planter (optional)</h4>
+            <Tiles items={planters} value={plant} set={setPlant} />
+          </>
+        )}
+        <label>
+          Proof note
+          <textarea
+            placeholder="Stats summary"
+            maxLength={400}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+        <p>
+          Copy your choices into the board application. Slots are reserved only
+          on beeswarm.live.
+        </p>
+      </section>
+      <footer>
+        {(slot || plant || note) && (
+          <Copy
+            key={slot + plant + note}
+            value={[pretty(slot), plant, note].filter(Boolean).join(' · ')}
+            label="Copy details"
+          />
+        )}
+        <a href={link(g)} target="_blank" rel="noreferrer">
+          Continue on board ↗
+        </a>
+      </footer>
+    </Panel>
+  )
+}
+function Details({
+  g,
+  p,
+  saved,
+  toggle,
+  close,
+}: {
+  g: Group
+  p: Profile
+  saved: boolean
+  toggle: () => void
+  close: () => void
+}) {
+  const [apply, set] = useState(false)
+  return (
+    <Panel title={g.title || types[g.type][0]} close={close}>
+      <section>
+        <p>
+          {types[g.type][0]} · {g.region} · {age(g.active)} ago
+        </p>
+        <div className="gf-tabs">
+          <Copy label="Share" value={link(g)} />
+          <button aria-pressed={saved} onClick={toggle}>
+            <Bookmark size={15} />
+            {saved ? 'Saved' : 'Save'}
+          </button>
+        </div>
+        <article>
+          <strong>Requirements</strong>
+          {g.rules.map((r, i) => {
+            const ok = meets(r, p)
+            return (
+              <p key={i}>
+                <b
+                  style={{
+                    color: ok
+                      ? '#31ce96'
+                      : ok === false
+                        ? '#ecb55c'
+                        : 'inherit',
+                  }}
+                >
+                  {ok ? '✓' : ok === false ? '×' : '○'}
+                </b>{' '}
+                {ruleText(r)}{' '}
+                {ok !== undefined && ' · Yours ' + pretty(p[r.kind])}
+              </p>
+            )
+          })}
+          {!g.rules.length && <p>No public requirements listed.</p>}
+        </article>
+        {g.slots.length > 0 && (
+          <article>
+            <strong>{g.claimable ? 'Slots' : 'Field'}</strong>
+            <div className="gf-fields">
+              {g.slots.map((s, i) => (
+                <span key={i}>
+                  {icon(s.field)}
+                  {pretty(s.field)} {g.claimable && s.filled + '/' + s.capacity}
+                </span>
+              ))}
+            </div>
+          </article>
+        )}
+        <article>
+          <strong>Members</strong>
+          <p>
+            {g.players}
+            {g.capacity ? ' / ' + g.capacity : ''} ·{' '}
+            {g.full ? 'Full' : g.approval ? 'Approval required' : 'Open'}
+          </p>
+        </article>
+      </section>
+      <footer>
+        {g.full || g.type.endsWith('server') ? (
+          <a href={link(g)} target="_blank" rel="noreferrer">
+            Open on board ↗
+          </a>
+        ) : (
+          <button className="gf-blue" onClick={() => set(true)}>
+            {g.approval ? 'Apply to join' : 'Join'}
+          </button>
+        )}
+      </footer>
+      {apply && <Application g={g} p={p} close={() => set(false)} />}
+    </Panel>
+  )
+}
+function Create({ initial, close }: { initial: Kind; close: () => void }) {
+  const [kind, setKind] = useState(initial),
+    [step, setStep] = useState(0),
+    [title, setTitle] = useState(''),
+    [note, setNote] = useState(''),
+    [region, setRegion] = useState(''),
+    [max, setMax] = useState(6),
+    [mode, setMode] = useState('Open'),
+    [visibility, setVisibility] = useState('Public')
+  const [rules, setRules] = useState<Profile>({}),
+    [search, setSearch] = useState(''),
+    [slots, setSlots] = useState('')
+  const server = kind.endsWith('server')
+  const steps = [
+    ...(!server ? ['Activity'] : []),
+    'Details',
+    ...(kind !== 'private-server' ? ['Requirements'] : []),
+    'Settings',
+  ]
+  const summary = [
+    title,
+    types[kind][0],
+    note,
+    pretty(slots),
+    ...Object.entries(rules)
+      .filter(([, v]) => v)
+      .map(([k, v]) => pretty(k) + ' ' + pretty(v)),
+    [region, max + ' players', mode, visibility].join(' · '),
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return (
+    <Panel
+      modal
+      title={
+        'Create ' +
+        (server ? types[kind][0] : 'group') +
+        ' · Step ' +
+        (step + 1) +
+        ' of ' +
+        steps.length
+      }
+      close={close}
+    >
+      <section key={step}>
+        <h3>{steps[step]}</h3>
+        {steps[step] === 'Activity' && (
+          <div className="gf-tiles">
+            {(Object.keys(types) as Kind[]).slice(0, 6).map((k) => {
+              const [name, , Icon, color] = types[k]
+              return (
+                <button
+                  key={k}
+                  aria-pressed={k === kind}
+                  onClick={() => setKind(k)}
+                >
+                  <Icon size={24} color={color} />
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {steps[step] === 'Details' && (
+          <>
+            <label>
+              Title
+              <input
+                maxLength={120}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
+            <label>
+              Rules and description
+              <textarea
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            {kind === 'puff-run' && (
+              <>
+                <h4>Field slots</h4>
+                <Tiles multi items={[...fields]} value={slots} set={setSlots} />
+              </>
+            )}
+          </>
+        )}
+        {steps[step] === 'Requirements' && (
+          <>
+            <input
+              type="search"
+              placeholder="Search requirements"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {[...numeric, ...Object.keys(gear)]
+              .filter((k) =>
+                pretty(k).toLowerCase().includes(search.toLowerCase()),
+              )
+              .map((k) => (
+                <div key={k}>
+                  <h4>{pretty(k)}</h4>
+                  {gear[k] ? (
+                    <Tiles
+                      multi
+                      items={gear[k].split(' ')}
+                      value={rules[k] || ''}
+                      set={(v) => setRules({ ...rules, [k]: v })}
+                    />
+                  ) : (
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Minimum"
+                      value={rules[k] || ''}
+                      onChange={(e) =>
+                        setRules({ ...rules, [k]: e.target.value })
+                      }
+                    />
+                  )}
+                </div>
+              ))}
+          </>
+        )}
+        {steps[step] === 'Settings' && (
+          <>
+            <h4>Region</h4>
+            <Tiles
+              items={['NA', 'EU', 'AS', 'OCE', 'SA']}
+              value={region}
+              set={setRegion}
+            />
+            <label>
+              Max players
+              <input
+                type="number"
+                min="1"
+                max="6"
+                value={max}
+                onChange={(e) =>
+                  setMax(Math.min(6, Math.max(1, +e.target.value)))
+                }
+              />
+            </label>
+            <h4>Join mode</h4>
+            <Tiles
+              items={['Open', 'Approval required']}
+              value={mode}
+              set={(v) => v && setMode(v)}
+            />
+            <h4>Visibility</h4>
+            <Tiles
+              items={['Public', 'Private', 'With password']}
+              value={visibility}
+              set={(v) => v && setVisibility(v)}
+            />
+            <p>
+              Copy this draft, then use + on the board to finish setup and
+              publish. Enter private links only on the board.
+            </p>
+            <textarea readOnly value={summary} />
+          </>
+        )}
+      </section>
+      <footer>
+        {step > 0 && <button onClick={() => setStep(step - 1)}>Back</button>}
+        {step + 1 < steps.length ? (
+          <button
+            className="gf-blue"
+            disabled={steps[step] === 'Details' && !title.trim()}
+            onClick={() => setStep(step + 1)}
+          >
+            Next
+          </button>
+        ) : (
+          <>
+            <Copy key={summary} value={summary} label="Copy draft" />
+            <a target="_blank" rel="noreferrer" href={host + types[kind][1]}>
+              Open board ↗
+            </a>
+          </>
+        )}
+      </footer>
+    </Panel>
+  )
+}
+function Listing({
+  g,
+  open,
+  status,
+}: {
+  g: Group
+  open: () => void
+  status: string
+}) {
   const [name, path, Icon, color] = types[g.type]
   return (
     <a
       className="gf-row"
+      onClick={(e) => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+          e.preventDefault()
+          open()
+        }
+      }}
       href={host + path + '?groupId=' + g.id}
       target="_blank"
       rel="noopener noreferrer"
@@ -128,10 +763,17 @@ function Listing({ g }: { g: Group }) {
       </span>
       <span
         className={
-          'gf-status ' + (g.full ? 'full' : g.approval ? 'approval' : '')
+          'gf-status ' +
+          (g.full
+            ? 'full'
+            : status === 'Unmet' ||
+                status === 'Check profile' ||
+                (!status && g.approval)
+              ? 'approval'
+              : '')
         }
       >
-        {g.full ? 'Full' : g.approval ? 'Approval' : 'Open'}
+        {g.full ? 'Full' : status || (g.approval ? 'Approval' : 'Open')}
       </span>
       <ChevronRight size={16} />
     </a>
@@ -147,6 +789,31 @@ export default function GroupFinder() {
     [limit, setLimit] = useState(60)
   const [feed, setFeed] = useState<Feed>(),
     [error, setError] = useState(false)
+  const [panel, show] = useState(''),
+    [saved, setSaved] = useState<string[]>([]),
+    [profile, setProfile] = useState<Profile>({})
+  const [view, setView] = useState('Browse'),
+    [filters, setFilters] = useState(false),
+    [looking, setLooking] = useState(false),
+    [mode, setMode] = useState(''),
+    [storageError, warn] = useState(false)
+  useEffect(() => {
+    try {
+      setSaved(JSON.parse(localStorage.getItem('gf-saved') || '[]'))
+      setProfile(JSON.parse(localStorage.getItem('gf-profile') || '{}'))
+    } catch {
+      warn(true)
+    }
+  }, [])
+  function persist(key: string, data: unknown) {
+    try {
+      localStorage.setItem('gf-' + key, JSON.stringify(data))
+    } catch {
+      warn(true)
+    }
+  }
+  const selected = feed?.groups.find((g) => g.id === panel)
+  const close = () => show('')
   const board = tab < 2 ? 'run' : tab === 2 ? 'macro-server' : 'private-server'
   useEffect(() => {
     const ctl = new AbortController()
@@ -187,6 +854,9 @@ export default function GroupFinder() {
   })
   const list = rows.filter(
     (g) =>
+      (view === 'Browse' || saved.includes(g.id)) &&
+      (!looking || (!g.full && ['', 'Matches'].includes(match(g, profile)))) &&
+      (!mode || g.approval === (mode === 'approval')) &&
       (!hide || !g.full) &&
       (!region || region === g.region) &&
       [
@@ -204,6 +874,10 @@ export default function GroupFinder() {
     setRegion('')
     setQ('')
     setHide(false)
+    setView('Browse')
+    setLooking(false)
+    setMode('')
+    setFilters(false)
     setLimit(60)
   }
   return (
@@ -227,6 +901,14 @@ export default function GroupFinder() {
             {name}
           </button>
         ))}
+        <button
+          className="gf-profile"
+          aria-label="Game Profile"
+          title="Game Profile"
+          onClick={() => show('profile')}
+        >
+          <User size={16} />
+        </button>
         <a
           href={host + boards[tab][2]}
           target="_blank"
@@ -234,7 +916,60 @@ export default function GroupFinder() {
         >
           Public board <ArrowUpRight size={15} />
         </a>
+        <button
+          aria-label="Create listing"
+          title="Create listing"
+          className="gf-blue"
+          onClick={() => show('create')}
+        >
+          <Plus size={16} />
+        </button>
       </div>
+      {storageError && (
+        <p>Device storage unavailable. Changes may only last this session.</p>
+      )}
+      {panel === 'profile' && (
+        <ProfileEditor
+          profile={profile}
+          close={close}
+          save={(p) => {
+            persist('profile', p)
+            setProfile(p)
+            close()
+          }}
+        />
+      )}
+      {panel === 'create' && (
+        <Create
+          initial={
+            (kind ||
+              ['puff-run', 'chill', 'macro-server', 'private-server'][
+                tab
+              ]) as Kind
+          }
+          close={close}
+        />
+      )}
+      {selected && (
+        <Details
+          g={selected}
+          close={close}
+          p={profile}
+          saved={saved.includes(panel)}
+          toggle={() => {
+            const next = saved.includes(panel)
+              ? saved.filter((id) => id !== panel)
+              : [...saved, panel]
+            setSaved(next)
+            persist('saved', next)
+          }}
+        />
+      )}
+      {panel && !selected && !['create', 'profile'].includes(panel) && (
+        <Panel modal title="Listing expired" close={close}>
+          <section>This listing is no longer available.</section>
+        </Panel>
+      )}
       {!tab && (
         <div className="gf-tabs gf-types">
           <button aria-pressed={!kind} onClick={() => setKind('')}>
@@ -265,6 +1000,17 @@ export default function GroupFinder() {
         </div>
       )}
       <div className="gf-tools">
+        <div className="gf-tabs gf-seg">
+          {['Browse', 'Saved'].map((v) => (
+            <button
+              key={v}
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
         <label>
           <Search size={16} />
           <input
@@ -275,25 +1021,58 @@ export default function GroupFinder() {
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <select
-          aria-label="Region"
-          value={region}
-          onChange={(e) => setRegion(e.target.value)}
+        <button aria-pressed={looking} onClick={() => setLooking(!looking)}>
+          <Radio size={15} />
+          {looking
+            ? 'Cancel search'
+            : 'Look for ' + (tab < 2 ? 'groups' : 'servers')}
+        </button>
+        <button
+          aria-expanded={filters}
+          aria-pressed={filters || !!mode || !!region || hide}
+          onClick={() => setFilters(!filters)}
         >
-          <option value="">All regions</option>
-          {Array.from(
-            new Set([region, ...(feed?.groups || []).map((g) => g.region)]),
-          )
-            .filter(Boolean)
-            .sort()
-            .map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-        </select>
-        <button aria-pressed={hide} onClick={() => setHide(!hide)}>
-          Hide full
+          <SlidersHorizontal size={15} />
+          Filters
         </button>
       </div>
+      {looking && (
+        <div className="gf-tools gf-watch">
+          Watching open spots matching your device profile.{' '}
+          <button onClick={() => show('profile')}>Edit profile</button>
+        </div>
+      )}
+      {filters && (
+        <div className="gf-tools gf-watch">
+          <select
+            aria-label="Join mode"
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            <option value="">Any join mode</option>
+            <option value="open">Open</option>
+            <option value="approval">Approval required</option>
+          </select>
+          <select
+            aria-label="Region"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+          >
+            <option value="">All regions</option>
+            {Array.from(
+              new Set([region, ...(feed?.groups || []).map((g) => g.region)]),
+            )
+              .filter(Boolean)
+              .sort()
+              .map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+          </select>
+          <button aria-pressed={hide} onClick={() => setHide(!hide)}>
+            Hide full
+          </button>
+        </div>
+      )}
       <div className="gf-summary" role="status">
         <span>
           {feed
@@ -314,15 +1093,28 @@ export default function GroupFinder() {
               : 'beeswarm.live'}
         </span>
       </div>
+      {!feed &&
+        !error &&
+        Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="gf-skeleton" />
+        ))}
       {list.slice(0, limit).map((g) => (
-        <Listing key={g.id} g={g} />
+        <Listing
+          key={g.id}
+          g={g}
+          open={() => show(g.id)}
+          status={match(g, profile)}
+        />
       ))}
       {list.length > limit && (
         <button onClick={() => setLimit(limit + 60)}>Show more</button>
       )}
       {feed && !list.length && (
         <div className="panel gf-empty">
-          No matching listings. <button onClick={reset}>Reset filters</button>
+          {view === 'Saved'
+            ? 'No saved listings match this view.'
+            : 'No matching listings.'}{' '}
+          <button onClick={reset}>Reset filters</button>
         </div>
       )}
       <small>
