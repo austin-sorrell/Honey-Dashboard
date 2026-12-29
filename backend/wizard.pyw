@@ -33,11 +33,10 @@ SLOTS = ("Main", "Alt1", "Alt2", "Alt3", "Alt4")
 class Wizard:
     def __init__(self, window, restore_requested=lambda: False):
         self.restore_requested = restore_requested
-        self.splash_active = False
+        self.activation_deadline = 0.0
         if sys.platform == "win32":
             self.user32 = ctypes.WinDLL("user32")
             self.user32.GetForegroundWindow.restype = ctypes.c_void_p
-            self.user32.GetActiveWindow.restype = wintypes.HWND
             self.user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
             self.user32.GetAncestor.restype = wintypes.HWND
             self.user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -74,8 +73,8 @@ class Wizard:
             activebackground="#39393b", activeforeground=FG, cursor="hand2",
             command=self.skip_check,
         )
-        if sys.platform != "win32":
-            window.bind("<FocusOut>", lambda _: window.after_idle(self.dismiss_progress))
+        on_blur = self.check_foreground if sys.platform == "win32" else self.dismiss_progress
+        window.bind("<FocusOut>", lambda _: window.after_idle(on_blur))
         window.bind("<Escape>", lambda _: self.close() if self.check else None)
         panel = tk.Frame(window, bg=BG, padx=32, pady=26)
         panel.pack(fill="both", expand=True)
@@ -171,34 +170,45 @@ class Wizard:
         return self.user32.GetAncestor(self.window.winfo_id(), 2)
 
     def minimized(self):
+        if self.window.state() == "withdrawn":
+            return True
         if sys.platform == "win32":
             return bool(self.user32.IsIconic(self.progress_handle()))
         return self.window.state() != "normal"
 
     def restore_progress(self):
-        if sys.platform == "win32" and self.minimized():
+        win = self.window
+        if (sys.platform == "win32" and win.state() != "withdrawn"
+                and self.user32.IsIconic(self.progress_handle())):
             self.user32.ShowWindow(self.progress_handle(), 9)  # SW_RESTORE
         else:
-            self.window.deiconify()
-        self.window.lift()
+            win.deiconify()
+        win.lift()
         self.splash.focus_force()
-        self.splash_active = False
+        # A tray menu runs in another process. Windows can leave that process
+        # or the previous application in front even after focus_force().
+        self.activation_deadline = time.monotonic() + 0.75
         self.check_foreground()
 
     def check_foreground(self):
-        # Borderless windows can miss Tk FocusOut. Arm only after Windows has
-        # activated us, so a slow first map cannot immediately hide the splash.
         if (sys.platform != "win32" or not self.busy or not self.window.overrideredirect()
                 or not self.window.winfo_ismapped()):
             return
+        hwnd = self.progress_handle()
+        if not hwnd or self.user32.IsIconic(hwnd):
+            return
         foreground = self.user32.GetForegroundWindow()
-        if foreground and foreground == self.user32.GetActiveWindow():
-            self.splash_active = True
-        elif foreground and self.splash_active:
+        if not foreground:
+            return  # Windows briefly reports NULL while switching apps.
+        if foreground == hwnd:
+            self.activation_deadline = 0.0
+        elif time.monotonic() >= self.activation_deadline and self.splash.drag_offset is None:
             # SW_SHOWMINNOACTIVE leaves focus on the app the user clicked.
-            if not self.minimized():
-                self.user32.ShowWindow(self.progress_handle(), 7)
-            self.splash_active = False
+            self.user32.ShowWindow(hwnd, 7)
+            if not self.user32.IsIconic(hwnd):
+                # Some shells refuse to minimize a borderless Tk window.
+                # Keep the splash mounted so subsequent phases stay hidden.
+                self.window.withdraw()
 
     def dismiss_progress(self):
         # Ignore focus changes between the splash and its own controls.
