@@ -30,8 +30,15 @@ def install_routes(app, db_path, data_dir, authorized, signer):
     router = APIRouter(prefix="/api", dependencies=[Depends(authorized)])
     from command_catalog import install_catalog
     install_catalog(router, db_path)
-    from group_finder import register_groups
-    register_groups(router)
+    @router.get("/nectars")
+    async def nectars(account: Slot):
+        from nectar_snapshot import snapshot
+        db = await connect(db_path)
+        try:
+            return await snapshot(db, account, int(time.time()))
+        finally:
+            await db.close()
+
     import report_settings
     report_settings.install(router, db_path)
 
