@@ -1,6 +1,5 @@
-## Dashboard v1.7 Test 38
+## Dashboard v1.7 Test 39
 
-- Nectars replaces Group Finder. Scrub through 48 hours of active play or step through 12-hour windows.
-- Five nectar rings show estimated levels and remaining time. Select an upcoming harvest to jump to it.
-- Choose planters and starting levels, edit the three schedule rows, or clear and undo changes. Manual plans save on this device per account.
-- Forecasts use available readings and planting records. Unreported levels start at zero. This is a local simulator and does not read or change Revolution's future schedule.
+- After the update finishes, choose Exit Dashboard in the tray, then run start.bat once. Look for “Dashboard · Launcher 1.7.39” in the title bar.
+- Drag the native title bar or the upper portion of the progress window. Click away or press the minimize button to keep working in the background.
+- Restore progress from the taskbar. The window leaves the taskbar when startup finishes.
