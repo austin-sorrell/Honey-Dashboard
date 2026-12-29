@@ -1,5 +1,4 @@
-## Dashboard v1.7 Test 36
+## Dashboard v1.7 Test 37
 
-- Reworked Game Profile with collapsible sections, compact equipment and field tiles, hive colors, bee counts, drive counts and a fixed Save button.
-- Save a hive photo and Roblox username on this device. The public board manages sharing and Discord alerts.
-- Removed pointer focus outlines and tap flashes across Dashboard while preserving keyboard focus.
+- Groups and Hangouts now hide full listings by default in Browse, matching the public board.
+- Turn off Hide full under Filters to see full groups. Saved listings and server defaults are unchanged.
