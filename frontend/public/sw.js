@@ -1,6 +1,6 @@
 const prefix = 'dashboard-'
-const cacheName = prefix + '1.7.33-test-33'
-const assets = ['/offline.html', '/manifest.json', '/dashboard.png?v=white1', '/apple-touch-icon.png?v=white1', '/icon-180.png?v=white1', '/icon-192.png?v=white1', '/icon-512.png?v=white1']
+const cacheName = prefix + '1.7.34-test-34'
+const assets = ['/offline.html', '/manifest.json', '/dashboard.svg', '/dashboard.png?v=white1', '/apple-touch-icon.png?v=white1', '/icon-180.png?v=white1', '/icon-192.png?v=white1', '/icon-512.png?v=white1']
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)))

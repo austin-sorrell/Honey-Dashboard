@@ -91,7 +91,9 @@ const morePages: View[] = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/dashboard.png?v=white1" width={32} height={32} alt="Dashboard" />
+      <svg width="32" height="32" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+        <use href="/dashboard.svg#honey" />
+      </svg>
       <strong>Dashboard</strong>
     </div>
   )

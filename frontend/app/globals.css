@@ -1460,9 +1460,6 @@ td pre {
   font-size: 19px;
   letter-spacing: -0.45px;
 }
-.brand img {
-  filter: grayscale(1) contrast(1.45);
-}
 .nav-group h2 {
   text-transform: none;
   font:
@@ -1880,10 +1877,6 @@ td pre {
 }
 summary {
   cursor: pointer;
-}
-.brand img {
-  filter: none;
-  border-radius: 6px;
 }
 .graph-key {
   display: block;

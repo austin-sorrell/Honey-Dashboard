@@ -539,10 +539,6 @@ body:has(.gf-dialog[open]) {
     transition: none;
   }
 }
-.workspace:has(.view-group-finder),
-.workspace:has(.view-group-finder) .topbar {
-  background: light-dark(#f6f7f8, #111315);
-}
 @media (min-width: 1440px) {
   .shell:not(.collapsed) .canvas.view-group-finder {
     padding-left: 52px;
