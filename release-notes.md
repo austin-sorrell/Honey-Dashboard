@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 40
+## Dashboard v1.7 Test 41
 
-- Nectars now uses the selected account's recorded levels and planter activity. Each percentage has its own timestamp. A dash means the reading is missing.
-- Drag through 12, 24 or 48 hours of history. New plantings, growth checks and harvests appear even between hourly reports.
-- To see the actual schedule, open Planters in Revolution on the linked desktop, then select **Read Planters tab**. Refresh the snapshot after changing intervals in Revolution. The dashboard no longer generates a schedule or simulates future gains.
+- Nectars automatically displays the latest Revolution timetable, cursor, clock and rings for the selected desktop. No refresh button is required.
+- The Windows worker checks every 12 seconds. Revolution needs to be showing Planters in a restored window for a new schedule to be visible. If it is minimized or on another tab, Last seen identifies the cached view. History remains available from logs and reports.
+- Replay 12, 24 or 48 hours of recorded activity in a compact timeline with planter, field and nectar icons.
