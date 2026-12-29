@@ -1,4 +1,5 @@
 [
+  ["1.7 Test 39", "The Windows wizard now has a draggable title bar and a minimize button. Exit Dashboard and reopen start.bat once after updating."],
   ["1.7 Test 38", "Nectars replaces Group Finder with a three-slot, 48-hour planter forecast and editable harvests."],
   ["1.7 Test 37", "Group Finder now hides full groups by default to match the public board. Toggle Hide full under Filters to see them."],
   ["1.7 Test 36", "Redesigned Game Profile with bee counts, equipment, drives and playstyle settings. Removed pointer focus flashes."],
