@@ -49,15 +49,15 @@ If the dashboard cannot start, use View log in the launcher. Check for a previou
 
 ## Nectars
 
-Select one account. Drag the red marker or the 48-hour slider to review the last available reading for each nectar at that time. Use the arrows beside the slider to step between observations. **Latest** returns to the most recent check.
+Nectars loads the selected account automatically. **Schedule** shows the timetable, cursor, clock and five rings exactly as Revolution displayed them. The Windows worker checks for Planter Studio every 12 seconds and saves only the most recent recognized timetable and meters for that desktop. It leaves focus, tabs and macro controls alone. Remote viewing requires a Dashboard password.
 
-- Each ring shows the percentage and original reading time. The duration converts that percentage to a share of the 24-hour cap. A dash means no reading is available. Older timestamps turn amber after 75 minutes.
-- Readings come from [synced hourly reports](#optional-hourly-report-sync), explicit percentages when available in local logs, and connected telemetry. Dashboard keeps the last measurement per minute for incoming telemetry. Planter growth alone cannot establish how much nectar you received.
-- Colored bars connect recorded observations of the same planter. Dots show plantings, growth checks, reports and harvests. The rows describe history. They do not represent Revolution's three future cycles.
+Revolution only renders the schedule while its Planters tab is open in a restored window. If the window is minimized or switches tabs, **Last seen** gives the time of the last successful read. After 48 hours, or if no schedule has been seen yet, Nectars shows **History** automatically. Reports and local planter events update independently.
 
-For the actual schedule, open **Planters** in one unminimized Revolution window on the linked Windows desktop. Confirm the correct account in Revolution. Choose **Read Planters tab** in Dashboard. The worker checks for the standard Planters layout and returns a cropped snapshot of the visible interval, cursor and rings. It sends no keystrokes and changes no settings. If the layout isn't recognized, close any dialog and restore the normal window size. Remote capture requires a Dashboard password.
+In **History**, drag the red marker or use the 48-hour slider. Step between readings with the lower arrows. **Latest** returns to the newest check.
 
-Change the displayed interval in Revolution and choose **Refresh snapshot** to see another interval. The snapshot stays at its capture time when you move the history slider. The connected logs and hourly reports do not provide the full future rotation.
+- The timeline groups recorded activity into tracks. Colored blocks connect observations of one planting. The dots mark readings, plantings, growth checks and harvests.
+- Each nectar shows the last percentage reported by the selected time, with its own timestamp. Durations use the 24-hour cap. Older timestamps turn amber after 75 minutes. A dash means no reading is available.
+- Percentages come from [synced hourly reports](#optional-hourly-report-sync), explicit readings in local logs and connected telemetry. Dashboard keeps the last measurement per minute for incoming telemetry. Planter growth alone cannot establish how much nectar you received.
 
 ## Optional hourly report sync
 

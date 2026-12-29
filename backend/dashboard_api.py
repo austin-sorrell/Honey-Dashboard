@@ -41,6 +41,22 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         finally:
             await db.close()
 
+    @router.get("/nectars/{slot}/schedule")
+    async def schedule(slot: Slot, request: Request, version: str = ""):
+        from macro_update import local
+        from planter_view import latest
+
+        if (os.getenv("DASHBOARD_DEMO") == "1"
+            or request.headers.get("sec-fetch-site") not in (None, "same-origin")
+            or (not os.getenv("DASHBOARD_PASSWORD") and not local(request))):
+            raise HTTPException(403, "Schedule unavailable on this connection.")
+        db = await connect(db_path)
+        try:
+            payload = await latest(db, slot, int(time.time()), version)
+            return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
+        finally:
+            await db.close()
+
     import report_settings
     report_settings.install(router, db_path)
 
@@ -125,7 +141,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
             raise HTTPException(404, "Account no longer exists")
         report_settings.clear(slot)
         files = await rows(db, "SELECT filename FROM images WHERE account=?", (slot,))
-        for table in ("local_commands", "nectar_samples", "planter_frames", "honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
+        for table in ("local_commands", "nectar_samples", "planter_schedule", "honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
             await db.execute(f"DELETE FROM {table} WHERE account=?", (slot,))
         await db.commit()
         for file in files:

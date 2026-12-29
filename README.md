@@ -22,7 +22,7 @@ Right-click the honey icon in the Windows notification area to open Dashboard, c
 | --- | --- |
 | **Overview** | Compare account status, current field, honey per hour, and the age of each reading. |
 | **My Analytics** | Review individual runs, balloon refreshes, kills, quests, tokens, and available buff and nectar readings. |
-| **[Nectars](docs/setup.md#nectars)** | Replay recorded nectar levels and planter activity over 12, 24 or 48 hours. Capture the visible Revolution schedule on demand. |
+| **[Nectars](docs/setup.md#nectars)** | Replay recorded nectar levels and planter activity over 12, 24 or 48 hours. See the most recent Revolution schedule automatically. |
 | **Live & Screenshots** | Follow incoming readings and events in Live. Request a capture of the selected Roblox window in Screenshots. |
 | **Graphs** | Browse and zoom original hourly report images from Revolution Macro. [Connect a Discord report channel](docs/setup.md#optional-hourly-report-sync) for each account. Local logs alone cannot supply these images. |
 | **Commands** | Check an account or request a screenshot. [Optional shortcuts](docs/setup.md#commands) can send configured keys to the selected Windows desktop. |

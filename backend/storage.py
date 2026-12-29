@@ -74,6 +74,7 @@ async def initialize(path):
         CREATE INDEX IF NOT EXISTS legacy_revo_errors ON events(account,ts,id)
             WHERE summary='Error: Revolution reported an error. Check the local log.';
         BEGIN IMMEDIATE;
+        DROP TABLE IF EXISTS planter_frames;
         DROP VIEW IF EXISTS display_events;
         CREATE VIEW display_events AS SELECT e.* FROM events e
           WHERE NOT (e.summary LIKE 'Macro stall%' AND

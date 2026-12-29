@@ -1,6 +1,6 @@
 'use client'
-import { useState, useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Monitor, RefreshCw, X } from 'lucide-react'
+import { useState, useEffect, useMemo, type CSSProperties } from 'react'
+import { ChevronLeft, ChevronRight, Sprout } from 'lucide-react'
 import {
   names,
   colors,
@@ -9,6 +9,7 @@ import {
   history,
   potIcon,
   fieldIcon,
+  nectarIcon,
   type Planter,
   type Snapshot,
 } from './nectarPlan'
@@ -20,90 +21,142 @@ const duration = (value: number) => {
   return Math.floor(min / 60) + 'h ' + String(min % 60).padStart(2, '0') + 'm'
 }
 
-function Studio({ account }: { account: Scope }) {
-  const [view, setView] = useState<{ url: string; ts: number }>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(
-    () => () => {
-      if (view) URL.revokeObjectURL(view.url)
-    },
-    [view],
-  )
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
-  async function capture() {
-    const controller = new AbortController()
-    pending.current = controller
-    setBusy(true)
-    setError('')
-    try {
-      const res = await fetch('/api/commands/' + account + '/planter-view', {
-        method: 'POST',
-        headers: { 'X-Dashboard-Command': '1' },
-        signal: controller.signal,
-      })
-      if (!res.ok) throw Error((await res.json()).detail)
-      if (!res.headers.get('content-type')?.startsWith('image/png'))
-        throw Error()
-      const blob = await res.blob()
-      if (!controller.signal.aborted)
-        setView({ url: URL.createObjectURL(blob), ts: Date.now() / 1000 })
-    } catch (e) {
-      setError(
-        e instanceof Error && e.message
-          ? e.message
-          : 'Could not read Planters. Check the linked desktop.',
-      )
-    } finally {
-      setBusy(false)
+type Schedule = {
+  version: string
+  seen: number
+  recent: boolean
+  timeline: string
+  meters: string
+}
+
+function useSchedule(account: Scope) {
+  const [view, setView] = useState<Schedule>()
+  useEffect(() => {
+    if (account === 'all') return
+    const ctl = new AbortController()
+    let version = '',
+      busy = false
+    async function refresh() {
+      if (document.hidden || busy) return
+      busy = true
+      try {
+        const response = await fetch(
+          '/api/nectars/' + account + '/schedule?version=' + version,
+          { signal: ctl.signal, cache: 'no-store' },
+        )
+        if (response.status === 401 || response.status === 403) {
+          version = ''
+          setView(undefined)
+          return
+        }
+        if (!response.ok) throw Error()
+        const next = await response.json()
+        if (ctl.signal.aborted) return
+        version = next?.version ?? ''
+        setView((old) => (next ? { ...old, ...next } : undefined))
+      } catch {
+        if (!ctl.signal.aborted)
+          setView((old) => old && { ...old, recent: false })
+      } finally {
+        busy = false
+      }
     }
-  }
+    refresh()
+    const timer = setInterval(refresh, 10000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      ctl.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [account])
+  return view
+}
+const png = (value: string) => 'data:image/png;base64,' + value
+
+function Meters({
+  data,
+  at,
+  view,
+}: {
+  data: Snapshot
+  at: number
+  view?: Schedule
+}) {
+  const levels = names.map((name) =>
+    data.samples.findLast((s) => s.ts <= at && s.name === name),
+  )
   return (
-    <section className="panel np-studio">
-      <div className="np-toolbar">
-        <div>
-          <h2>
-            <Monitor size={17} />
-            Revolution schedule
-          </h2>
-          <p>
-            {view
-              ? 'Planters snapshot · ' + stamp(view.ts)
-              : 'Open Planters in Revolution on the linked desktop to capture its visible schedule, cursor and rings.'}
-          </p>
+    <aside className="np-meters">
+      {view ? (
+        <img
+          className="np-native-rings"
+          src={png(view.meters)}
+          alt="Revolution clock and nectar rings"
+        />
+      ) : (
+        <div className="np-rings">
+          {[0, 1, 3, 2, 4].map((i) => {
+            const name = names[i],
+              value = levels[i]?.value
+            return (
+              <span
+                key={name}
+                className={
+                  'nectar-ring ' +
+                  name.toLowerCase() +
+                  (value == null ? ' np-missing' : '')
+                }
+                style={{ '--percent': (value ?? 0) + '%' } as CSSProperties}
+                title={
+                  name + (value == null ? ' · No reading' : ' · ' + value + '%')
+                }
+              >
+                <img
+                  src={'/effects/' + name.toLowerCase() + '.png'}
+                  alt={name}
+                />
+              </span>
+            )
+          })}
         </div>
-        <div className="np-tools">
-          <button className="np-primary" onClick={capture} disabled={busy}>
-            <RefreshCw size={14} />
-            {busy
-              ? 'Reading…'
-              : view
-                ? 'Refresh snapshot'
-                : 'Read Planters tab'}
-          </button>
-          {view && (
-            <button
-              aria-label="Close snapshot"
-              onClick={() => setView(undefined)}
+      )}
+      <div className="np-levels">
+        <small>
+          {view
+            ? 'Latest reports'
+            : at === data.now
+              ? 'Latest readings'
+              : 'Readings through ' + clock(at)}
+        </small>
+        {names.map((name, i) => {
+          const sample = levels[i]
+          return (
+            <div
+              key={name}
+              className="np-level"
+              title={
+                sample ? sample.source + ' · ' + stamp(sample.ts) : 'No reading'
+              }
             >
-              <X size={16} />
-            </button>
-          )}
-        </div>
+              <img src={'/effects/' + name.toLowerCase() + '.png'} alt="" />
+              <span>
+                {name}
+                <small
+                  className={sample && at - sample.ts > 4500 ? 'np-old' : ''}
+                >
+                  {sample ? stamp(sample.ts) : 'No reading'}
+                </small>
+              </span>
+              <b>
+                {sample ? sample.value + '%' : '—'}
+                {sample && <small>{duration(sample.value)}</small>}
+              </b>
+            </div>
+          )
+        })}
       </div>
-      {error && (
-        <p role="alert">
-          {error}
-          {view ? ' Showing the previous snapshot.' : ''}
-        </p>
-      )}
-      {view && (
-        <div className="np-frame">
-          <img src={view.url} alt="Revolution Planters tab at capture time" />
-        </div>
-      )}
-    </section>
+    </aside>
   )
 }
 
@@ -120,11 +173,17 @@ function details(p: Planter) {
 function Timeline({
   data,
   at,
-  seek,
+  seek: setTime,
+  view,
+  choose,
+  showHistory,
 }: {
   data: Snapshot
   at: number
   seek: (ts: number | null) => void
+  view?: Schedule
+  choose: (history: boolean) => void
+  showHistory: boolean
 }) {
   const [hours, zoom] = useState(12)
   const [pageOffset, move] = useState(0)
@@ -150,6 +209,10 @@ function Timeline({
       ),
     [data, readings],
   )
+  function seek(t: number | null) {
+    choose(true)
+    setTime(t)
+  }
   function jump(t: number | null, h = hours) {
     seek(t)
     const age = t === null ? 0 : (data.now - t) / hour
@@ -161,183 +224,262 @@ function Timeline({
   }
   const prev = times.filter((t) => t < at).at(-1)
   const next = times.find((t) => t > at)
-  const ticks = Array.from({ length: 6 }, (_, i) => left + (span * i) / 6)
+  const ticks = Array.from({ length: 12 }, (_, i) => left + (span * i) / 12)
   const rows = lanes
     .map((row) =>
       row.filter((run) => run[0].ts <= right && run[run.length - 1].ts >= left),
     )
-    .filter((row) => row.length)
+    .filter((row, i) => i < 3 || row.length)
   return (
     <section className="panel np-plan">
       <div className="np-toolbar">
-        <h2>Recorded history</h2>
-        <div className="np-tools">
-          {[12, 24, 48].map((h) => (
+        <h2>
+          <Sprout size={17} />
+          Planters
+        </h2>
+        {view ? (
+          <div className="np-switch">
             <button
-              key={h}
-              aria-pressed={hours === h}
+              aria-pressed={!showHistory}
               onClick={() => {
-                zoom(h)
-                jump(at === data.now ? null : at, h)
+                setTime(null)
+                choose(false)
               }}
             >
-              {h}h
+              Schedule
             </button>
-          ))}
-          <button
-            aria-label="Earlier hours"
-            disabled={offset + hours >= 48}
-            onClick={() => page(offset + hours)}
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <button
-            aria-label="Later hours"
-            disabled={!offset}
-            onClick={() => page(offset - hours)}
-          >
-            <ChevronRight size={15} />
-          </button>
-        </div>
+            <button aria-pressed={showHistory} onClick={() => choose(true)}>
+              History
+            </button>
+          </div>
+        ) : (
+          <small>Recorded history</small>
+        )}
+        {showHistory ? (
+          <>
+            <div className="np-tools">
+              {[12, 24, 48].map((h) => (
+                <button
+                  key={h}
+                  aria-pressed={hours === h}
+                  onClick={() => {
+                    zoom(h)
+                    jump(at === data.now ? null : at, h)
+                  }}
+                >
+                  {h}h
+                </button>
+              ))}
+              <button
+                aria-label="Earlier hours"
+                disabled={offset + hours >= 48}
+                onClick={() => page(offset + hours)}
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <small className="np-hours">
+                {offset + hours}h – {offset ? offset + 'h' : 'now'}
+              </small>
+              <button
+                aria-label="Later hours"
+                disabled={!offset}
+                onClick={() => page(offset - hours)}
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          </>
+        ) : (
+          view && (
+            <small className={'np-sync' + (view.recent ? ' recent' : '')}>
+              {view.recent ? 'Synced' : 'Last seen'} · {stamp(view.seen)}
+            </small>
+          )
+        )}
       </div>
-      <div className="np-range">
-        <small>{stamp(left)}</small>
-        <strong>{at === data.now ? 'Latest' : stamp(at)}</strong>
-        <small>{stamp(right)}</small>
-      </div>
-      <div className="np-grid">
-        <div className="np-axis">
-          {ticks.map((t) => (
-            <span key={t}>{clock(t)}</span>
-          ))}
-        </div>
-        <div className="np-lane np-samples">
-          {readings.filter(visible).map((t) => (
-            <button
-              className="np-dot"
-              title={'Nectar reading · ' + stamp(t)}
-              key={t}
-              style={{ left: mark(t) }}
-              onClick={() => jump(t)}
-              aria-label={'Nectar reading ' + stamp(t)}
+      <div className="np-body">
+        <div className="np-chart">
+          {!showHistory && view ? (
+            <img
+              src={png(view.timeline)}
+              className="np-native"
+              alt="Revolution planter schedule and cursor"
             />
-          ))}
-          {!readings.some(visible) && (
-            <span>No nectar readings in this interval</span>
-          )}
-        </div>
-        {rows.map((row) => {
-          const pot = row[0][0],
-            color = colors[pots.indexOf(displayName(pot))] || '#44546a'
-          return (
-            <div key={pot.name} className="np-lane">
-              <span className="np-pot" title={displayName(pot)}>
-                {potIcon(pot) && <img src={potIcon(pot)} alt="" />}
-                {displayName(pot)}
-              </span>
-              {row.map((run, i) => {
-                const first = run[0],
-                  last = run[run.length - 1]
-                const begin = Math.max(left, first.ts),
-                  end = Math.min(right, last.ts)
-                return (
-                  <div key={i}>
-                    {end > begin && (
-                      <div
-                        className="np-block"
-                        style={{
-                          left: mark(begin),
-                          width: ((end - begin) / span) * 100 + '%',
-                          backgroundColor: color,
-                        }}
-                      >
-                        {end - begin > span * 0.14 && (
-                          <b>{last.field || displayName(last)}</b>
-                        )}
+          ) : (
+            <>
+              <div className="np-range">
+                <small>{stamp(left)}</small>
+                <strong>{at === data.now ? 'Latest' : stamp(at)}</strong>
+                <small>{stamp(right)}</small>
+              </div>
+              <div className="np-grid">
+                <div className="np-axis">
+                  {ticks.map((t) => (
+                    <span key={t} title={stamp(t)}>
+                      −{(data.now - t) / hour}h
+                    </span>
+                  ))}
+                </div>
+                {rows.map((row, lane) => (
+                  <div key={lane} className="np-lane">
+                    {!lane && !rows.some((r) => r.length) && (
+                      <div className="np-empty">
+                        No planter events in this interval
                       </div>
                     )}
-                    {run
-                      .filter((e) => visible(e.ts))
-                      .map((e, j) => (
-                        <button
-                          className={'np-pin ' + e.action}
-                          key={j}
-                          aria-label={details(e)}
-                          title={details(e)}
-                          style={{ left: mark(e.ts) }}
-                          onClick={() => jump(e.ts)}
-                        />
-                      ))}
+                    {row.map((run, i) => {
+                      const first = run[0],
+                        last = run[run.length - 1]
+                      const begin = Math.max(left, first.ts),
+                        end = Math.min(right, last.ts)
+                      const pot = displayName(first)
+                      const color = colors[pots.indexOf(pot)] || '#44546a'
+                      const field = last.field || first.field
+                      const nectar = nectarIcon(field)
+                      return (
+                        <div key={i}>
+                          {end > begin && (
+                            <div
+                              className="np-block"
+                              style={{
+                                left: mark(begin),
+                                width: ((end - begin) / span) * 100 + '%',
+                                backgroundColor: color,
+                              }}
+                            >
+                              <b>
+                                {first.ts < left ? '‹ ' : ''}
+                                {pot}
+                                {last.ts > right ? ' ›' : ''}
+                              </b>
+                              {potIcon(first) && (
+                                <img
+                                  src={potIcon(first)}
+                                  className="np-pot-icon"
+                                  alt=""
+                                />
+                              )}
+                              {fieldIcon(field) && (
+                                <img
+                                  src={fieldIcon(field)}
+                                  className="np-field-icon"
+                                  alt={field}
+                                />
+                              )}
+                              {nectar && (
+                                <img
+                                  className="np-effect"
+                                  src={nectar}
+                                  alt=""
+                                />
+                              )}
+                              {first.action === 'Planted' && <i />}
+                            </div>
+                          )}
+                          {run
+                            .filter((e) => visible(e.ts))
+                            .map((e, j) => (
+                              <button
+                                className={
+                                  'np-pin ' +
+                                  e.action +
+                                  (run.length === 1 ? ' single' : '')
+                                }
+                                key={j}
+                                aria-label={details(e)}
+                                title={details(e)}
+                                style={{ left: mark(e.ts) }}
+                                onClick={() => jump(e.ts)}
+                              >
+                                {run.length === 1 && potIcon(e) && (
+                                  <img src={potIcon(e)} alt="" />
+                                )}
+                              </button>
+                            ))}
+                        </div>
+                      )
+                    })}
                   </div>
-                )
-              })}
-            </div>
-          )
-        })}
-        {!rows.length && (
-          <div className="np-lane np-samples">
-            <span>No planter events in this interval</span>
-          </div>
-        )}
-        {visible(at) && (
-          <div
-            className="np-line"
-            style={{ '--pos': mark(at) } as CSSProperties}
-          />
-        )}
-        <input
-          className="np-cursor"
-          aria-label="History marker"
-          type="range"
-          min={left}
-          max={right}
-          value={at}
-          aria-valuetext={stamp(at)}
-          onChange={(e) =>
-            seek(+e.target.value === right ? null : +e.target.value)
-          }
-        />
+                ))}
+                <div className="np-samples">
+                  {readings.filter(visible).map((t) => (
+                    <button
+                      className="np-dot"
+                      title={'Nectar reading · ' + stamp(t)}
+                      key={t}
+                      style={{ left: mark(t) }}
+                      onClick={() => jump(t)}
+                      aria-label={'Nectar reading ' + stamp(t)}
+                    />
+                  ))}
+                </div>
+                {visible(at) && (
+                  <div
+                    className="np-line"
+                    style={{ '--pos': mark(at) } as CSSProperties}
+                  />
+                )}
+                <input
+                  className="np-cursor"
+                  aria-label="History marker"
+                  type="range"
+                  min={left}
+                  max={right}
+                  value={at}
+                  aria-valuetext={stamp(at)}
+                  onChange={(e) =>
+                    seek(+e.target.value === right ? null : +e.target.value)
+                  }
+                />
+              </div>
+              <div className="np-bottom">
+                <button
+                  aria-label="Previous observation"
+                  disabled={prev == null}
+                  onClick={() => prev != null && jump(prev)}
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <input
+                  aria-label="48 hour history"
+                  type="range"
+                  min={data.now - 48 * hour}
+                  max={data.now}
+                  value={at}
+                  aria-valuetext={stamp(at)}
+                  onChange={(e) =>
+                    jump(+e.target.value === data.now ? null : +e.target.value)
+                  }
+                />
+                <button
+                  aria-label="Next observation"
+                  disabled={at === data.now}
+                  onClick={() => jump(next ?? null)}
+                >
+                  <ChevronRight size={14} />
+                </button>
+                <button onClick={() => jump(null)} disabled={at === data.now}>
+                  Latest
+                </button>
+              </div>
+              <p className="np-key">
+                <span>Reading</span>
+                <span>Planted</span>
+                <span>Growth or report</span>
+                <span>Harvested</span>
+              </p>
+            </>
+          )}
+        </div>
+        <Meters data={data} at={at} view={showHistory ? undefined : view} />
       </div>
-      <div className="np-bottom">
-        <button
-          aria-label="Previous observation"
-          disabled={prev == null}
-          onClick={() => prev != null && jump(prev)}
-        >
-          <ChevronLeft size={14} />
-        </button>
-        <input
-          aria-label="48 hour history"
-          type="range"
-          min={data.now - 48 * hour}
-          max={data.now}
-          value={at}
-          aria-valuetext={stamp(at)}
-          onChange={(e) =>
-            jump(+e.target.value === data.now ? null : +e.target.value)
-          }
-        />
-        <button
-          aria-label="Next observation"
-          disabled={at === data.now}
-          onClick={() => jump(next ?? null)}
-        >
-          <ChevronRight size={14} />
-        </button>
-        <button onClick={() => jump(null)} disabled={at === data.now}>
-          Latest
-        </button>
-      </div>
-      <p className="np-key">
-        <span>Reading</span>
-        <span>Planted</span>
-        <span>Growth or report</span>
-        <span>Harvested</span>
-      </p>
     </section>
   )
 }
 export default function Nectars({ account }: { account: Scope }) {
+  const view = useSchedule(account)
+  const [historyMode, choose] = useState(false)
+  const showHistory = historyMode || !view
   const [data, load] = useState<Snapshot>()
   const [error, warn] = useState(false)
   const [time, seek] = useState<number | null>(null)
@@ -391,64 +533,20 @@ export default function Nectars({ account }: { account: Scope }) {
     time == null
       ? data.now
       : Math.min(data.now, Math.max(data.now - hour * 48, time))
-  const samples = data.samples.filter((s) => s.ts <= at)
   const events = data.events.filter((e) => e.ts <= at).reverse()
   return (
     <div className="np">
-      <section className="panel np-summary">
-        <div className="np-toolbar">
-          <h2>Nectar readings</h2>
-          <small>
-            {at === data.now ? 'Last checked' : 'Through'} · {stamp(at)}
-          </small>
-        </div>
-        {error && (
-          <p role="alert">Refresh failed. Showing the last successful check.</p>
-        )}
-        <div className="np-rings">
-          {names.map((name) => {
-            const sample = samples.findLast((s) => s.name === name)
-            const old = sample && at - sample.ts > 4500
-            return (
-              <div
-                key={name}
-                title={
-                  sample
-                    ? sample.source + ' · ' + stamp(sample.ts)
-                    : 'No reading'
-                }
-                className={sample ? '' : 'np-missing'}
-              >
-                <span
-                  className={'nectar-ring ' + name.toLowerCase()}
-                  style={
-                    { '--percent': (sample?.value ?? 0) + '%' } as CSSProperties
-                  }
-                >
-                  <img src={'/effects/' + name.toLowerCase() + '.png'} alt="" />
-                </span>
-                <span>{name}</span>
-                <b>{sample ? sample.value + '%' : '—'}</b>
-                <small>{sample ? duration(sample.value) : 'No reading'}</small>
-                {sample && (
-                  <small className={old ? 'np-old' : ''}>
-                    {stamp(sample.ts)}
-                  </small>
-                )}
-              </div>
-            )
-          })}
-        </div>
-        <div className="np-caption">
-          {samples.length
-            ? 'Drag the marker to replay readings. Durations use the 24h nectar cap.'
-            : data.samples.length
-              ? 'Move the marker forward to see later readings.'
-              : 'No nectar percentages in the last 48 hours. Check hourly reports for this account in Macro Accounts.'}
-        </div>
-      </section>
-      <Studio account={account} />
-      <Timeline data={data} at={at} seek={seek} />
+      {error && (
+        <p role="alert">Refresh failed. Showing the last successful check.</p>
+      )}
+      <Timeline
+        data={data}
+        at={at}
+        seek={seek}
+        view={view}
+        showHistory={showHistory}
+        choose={choose}
+      />
       <section className="panel np-next">
         <div className="np-toolbar">
           <h2>Planter activity</h2>

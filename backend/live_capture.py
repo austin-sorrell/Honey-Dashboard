@@ -138,6 +138,9 @@ def main():
     since = int(time.time())
     next_status = 0
     reader = Reader(db, slot, args.folder)
+    if os.getenv("DASHBOARD_DEMO") != "1":
+        from planter_view import start_watcher
+        start_watcher(path, slot)
     last_frame = 0
     heartbeat = 0
     while True:

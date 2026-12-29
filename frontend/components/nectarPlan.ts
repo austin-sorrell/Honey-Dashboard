@@ -29,10 +29,10 @@ export const pots = [
 ]
 export const colors = [
   '#106ba9',
-  '#651915',
+  '#6a1210',
   '#d4d3ea',
   '#9ba963',
-  '#008a26',
+  '#009d12',
   '#976527',
   '#3368bd',
   '#ad4538',
@@ -90,11 +90,30 @@ export function history(events: Planter[]) {
       !last ||
       last.action === 'Harvested' ||
       e.action === 'Planted' ||
+      (last.progress != null &&
+        e.progress != null &&
+        e.progress < last.progress) ||
       (last.field && e.field && last.field !== e.field)
     ) {
       row.push([e])
     } else run.push(e)
     rows.set(e.name, row)
   }
-  return [...rows.values()]
+  // Pack non-overlapping observations like the three tracks in Planter Studio.
+  // Keep additional rows when the log has overlapping intervals.
+  const lanes: Planter[][][] = [[], [], []]
+  const runs = [...rows.values()].flat().sort((a, b) => a[0].ts - b[0].ts)
+  for (const run of runs) {
+    const lane = lanes.find((l) => (l.at(-1)?.at(-1)?.ts ?? -1) < run[0].ts)
+    if (lane) lane.push(run)
+    else lanes.push([run])
+  }
+  return lanes
+}
+
+export function nectarIcon(field: string) {
+  const i = fields.findIndex((group) =>
+    group.some((n) => id(n) === fieldKey(field)),
+  )
+  return i < 0 ? undefined : '/effects/' + id(names[i]) + '.png'
 }
