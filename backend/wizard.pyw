@@ -34,6 +34,7 @@ class Wizard:
     def __init__(self, window, restore_requested=lambda: False):
         self.restore_requested = restore_requested
         self.activation_deadline = 0.0
+        self.progress_open = False
         if sys.platform == "win32":
             self.user32 = ctypes.WinDLL("user32")
             self.user32.GetForegroundWindow.restype = ctypes.c_void_p
@@ -41,7 +42,11 @@ class Wizard:
             self.user32.GetAncestor.restype = wintypes.HWND
             self.user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
             self.user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LONG]
-            self.user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            self.user32.SetWindowPos.argtypes = [
+                wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                ctypes.c_int, ctypes.c_int, wintypes.UINT,
+            ]
+            self.user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
             self.user32.IsIconic.argtypes = [wintypes.HWND]
         self.window = window
         self.events = queue.Queue()
@@ -68,6 +73,13 @@ class Wizard:
         if sys.platform == "win32":
             window.attributes("-toolwindow", True)
         self.splash = Splash(window)
+        if sys.platform == "win32":
+            self.splash.move_window = self.move_progress
+        self.minimize_button = tk.Button(
+            self.splash, text="—", bg=BG, fg=FG, relief="flat", cursor="hand2",
+            activebackground="#39393b", activeforeground=FG, command=self.minimize_progress,
+        )
+        self.minimize_button.place(relx=1, x=-52, y=12, height=32, width=36)
         self.skip_button = tk.Button(
             self.splash, text="Skip update", bg=BG, fg=FG, relief="flat",
             activebackground="#39393b", activeforeground=FG, cursor="hand2",
@@ -131,7 +143,11 @@ class Wizard:
     def position(self, loading=False):
         win = self.window
         win.withdraw()
-        win.overrideredirect(loading)
+        self.progress_open = loading
+        # Keep an ordinary managed HWND for native drag, taskbar and focus events.
+        if sys.platform == "win32":
+            win.attributes("-toolwindow", not loading)
+        win.resizable(not loading, not loading)
         win.attributes("-topmost", False)
         if loading:
             width, height = 560, 320
@@ -146,24 +162,33 @@ class Wizard:
         y = max(0, (win.winfo_screenheight() - height) // 2)
         win.geometry(f"{width}x{height}+{x}+{y}")
         if loading:
-            if sys.platform == "win32":
-                # Tk normally hides borderless tool windows from the taskbar.
-                # Tk creates the native wrapper on first map. Hide it while
-                # changing its style so the shell registers the taskbar button.
-                win.deiconify()
-                win.update_idletasks()
-                win.withdraw()
-                hwnd = self.progress_handle()
-                style, extended = -16, -20
-                app_window, tool_window, minimize_box = 0x40000, 0x80, 0x20000
-                flags = self.user32.GetWindowLongW(hwnd, extended)
-                self.user32.SetWindowLongW(hwnd, extended, (flags & ~tool_window) | app_window)
-                flags = self.user32.GetWindowLongW(hwnd, style)
-                self.user32.SetWindowLongW(hwnd, style, flags | minimize_box)
             self.restore_progress()
         else:
             win.deiconify()
             win.lift()
+
+    def move_progress(self, dx, dy):
+        # Screen coordinates can be negative on secondary monitors. Move by
+        # the pointer delta without changing activation or stacking order.
+        hwnd = self.progress_handle()
+        rect = wintypes.RECT()
+        if self.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            self.user32.SetWindowPos(hwnd, None, rect.left + dx, rect.top + dy,
+                                     0, 0, 0x15)  # NOSIZE | NOZORDER | NOACTIVATE
+
+    def configure_frame(self):
+        hwnd = self.progress_handle()
+        # Keep the system caption for native dragging, without a close button.
+        style = self.user32.GetWindowLongW(hwnd, -16)
+        self.user32.SetWindowLongW(hwnd, -16, style & ~0x000F0000)
+        # HWND_NOTOPMOST, FRAMECHANGED | NOACTIVATE | NOMOVE | NOSIZE
+        self.user32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x33)
+        try:
+            dark = ctypes.c_int(1)
+            ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(
+                wintypes.HWND(hwnd), 20, ctypes.byref(dark), ctypes.sizeof(dark))
+        except (OSError, AttributeError):
+            pass
 
     def progress_handle(self):
         # GA_ROOT resolves Tk's inner widget to the native top-level window.
@@ -177,21 +202,22 @@ class Wizard:
         return self.window.state() != "normal"
 
     def restore_progress(self):
-        win = self.window
-        if (sys.platform == "win32" and win.state() != "withdrawn"
-                and self.user32.IsIconic(self.progress_handle())):
-            self.user32.ShowWindow(self.progress_handle(), 9)  # SW_RESTORE
-        else:
-            win.deiconify()
-        win.lift()
-        self.splash.focus_force()
-        # A tray menu runs in another process. Windows can leave that process
-        # or the previous application in front even after focus_force().
         self.activation_deadline = time.monotonic() + 0.75
+        self.window.deiconify()
+        self.window.update_idletasks()
+        if sys.platform == "win32":
+            self.configure_frame()
+        self.splash.focus_set()
         self.check_foreground()
 
+    def minimize_progress(self):
+        if not self.progress_open or self.minimized():
+            return
+        self.splash.end_drag()
+        self.window.iconify()
+
     def check_foreground(self):
-        if (sys.platform != "win32" or not self.busy or not self.window.overrideredirect()
+        if (sys.platform != "win32" or not self.progress_open
                 or not self.window.winfo_ismapped()):
             return
         hwnd = self.progress_handle()
@@ -203,29 +229,25 @@ class Wizard:
         if foreground == hwnd:
             self.activation_deadline = 0.0
         elif time.monotonic() >= self.activation_deadline and self.splash.drag_offset is None:
-            # SW_SHOWMINNOACTIVE leaves focus on the app the user clicked.
-            self.user32.ShowWindow(hwnd, 7)
-            if not self.user32.IsIconic(hwnd):
-                # Some shells refuse to minimize a borderless Tk window.
-                # Keep the splash mounted so subsequent phases stay hidden.
-                self.window.withdraw()
+            self.minimize_progress()
 
     def dismiss_progress(self):
         # Ignore focus changes between the splash and its own controls.
         focus = self.window.focus_get()
-        if (self.busy and self.window.overrideredirect()
+        if (self.progress_open
                 and (focus is None or focus.winfo_toplevel() is not self.window)):
-            self.window.withdraw()
+            self.minimize_progress()
 
     def show_progress(self, message, fraction):
         self.busy = True
         # Keep the current window state across all installation phases.
-        continuing = self.splash.winfo_manager() and self.window.overrideredirect()
+        continuing = self.progress_open
         self.splash.show(message, fraction)
         if not continuing:
             self.position(True)
 
     def hide_progress(self):
+        self.progress_open = False
         self.window.attributes("-topmost", False)
         self.window.withdraw()
         self.splash.hide()
@@ -393,9 +415,8 @@ class Wizard:
             self.set_title(self.heading.cget("text"))
             self.hide_progress()
         elif cmd == "show":
-            self.position()
-            self.window.geometry("560x320")
             self.splash.show(self.status_line(), 1)
+            self.position(True)
         elif cmd == "open":
             webbrowser.open(URL)
         elif cmd == "log":

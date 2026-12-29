@@ -48,6 +48,7 @@ class Splash(tk.Canvas):
         self.halo, self.lobe, self.core = [
             self.create_image(0, 0, image=light) for light in self.lights[1:]
         ]
+        self.move_window = None
         self.drag_offset = None
         self.bind("<ButtonPress-1>", self.begin_drag)
         self.bind("<B1-Motion>", self.drag)
@@ -67,22 +68,28 @@ class Splash(tk.Canvas):
         self.position = 0
 
     def drag_cursor(self, event):
-        cursor = "fleur" if event.y < 56 else ""
+        cursor = "fleur" if event.y < 88 else ""
         if self.cget("cursor") != cursor:
             self.configure(cursor=cursor)
 
     def begin_drag(self, event):
         # Buttons are separate widgets and keep their normal click bindings.
-        if event.y < 56:
+        if event.y < 88:
             self.drag_offset = event.x, event.y
+            self.grab_set()
 
     def drag(self, event):
         if self.drag_offset is not None:
             dx, dy = self.drag_offset
-            self.master.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
+            if self.move_window:
+                self.move_window(event.x - dx, event.y - dy)
+            else:
+                self.master.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
 
     def end_drag(self, event=None):
-        self.drag_offset = None
+        if self.drag_offset is not None:
+            self.drag_offset = None
+            self.grab_release()
 
     def start_motion(self, event):
         if self.motion_job is None:

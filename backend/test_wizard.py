@@ -16,6 +16,8 @@ class WizardTests(unittest.TestCase):
         self.w.splash = Mock(drag_offset=None)
         self.w.user32 = Mock()
         self.w.busy = True
+        self.w.progress_open = True
+        self.w.configure_frame = Mock()
         self.w.activation_deadline = float("inf")
         self.w.tray = object()
 
@@ -28,16 +30,14 @@ class WizardTests(unittest.TestCase):
         for _ in range(3):
             w.check_foreground()
         w.window.withdraw.assert_not_called()
-        w.user32.IsIconic.side_effect = [False, True]
         w.check_foreground()
-        w.user32.IsIconic.side_effect = None
-        w.user32.ShowWindow.assert_called_once_with(42, 7)
+        w.window.iconify.assert_called_once()
         w.user32.IsIconic.return_value = True
         w.show_progress("Installing", .5)
         w.window.deiconify.assert_not_called()
         w.tray_action(w.tray, "show")
-        w.user32.ShowWindow.assert_called_with(42, 9)
-        w.splash.focus_force.assert_called_once()
+        w.window.deiconify.assert_called_once()
+        w.splash.focus_set.assert_called_once()
         self.assertTrue(w.busy)
 
     @patch.object(sys, "platform", "win32")
@@ -48,15 +48,15 @@ class WizardTests(unittest.TestCase):
         w.user32.GetForegroundWindow.return_value = 99
         w.user32.IsIconic.return_value = False
         w.restore_progress()
-        w.user32.ShowWindow.assert_not_called()
+        w.window.iconify.assert_not_called()
         w.splash.drag_offset = (5, 4)
         w.check_foreground()
-        w.user32.ShowWindow.assert_not_called()
+        w.window.iconify.assert_not_called()
         w.splash.drag_offset = None
         w.check_foreground()
-        w.user32.ShowWindow.assert_called_once_with(42, 7)
-        w.window.withdraw.assert_called_once()
-        w.window.state.return_value = "withdrawn"
+        w.window.iconify.assert_called_once()
+        w.window.withdraw.assert_not_called()
+        w.user32.IsIconic.return_value = True
         w.window.winfo_ismapped.return_value = False
         w.show_progress("Installing", .5)
         self.assertTrue(w.minimized())
@@ -77,7 +77,7 @@ class WizardTests(unittest.TestCase):
         w.splash.hide.assert_called_once()
 
     def test_only_drag_from_top(self):
-        canvas = Mock(drag_offset=None)
+        canvas = Mock(drag_offset=None, move_window=None)
         event = Mock(x=70, y=110, x_root=500, y_root=300)
         Splash.begin_drag(canvas, event)
         Splash.drag(canvas, event)

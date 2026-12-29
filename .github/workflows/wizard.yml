@@ -1,0 +1,24 @@
+name: Windows wizard
+on:
+  push:
+    paths:
+      - 'backend/wizard.pyw'
+      - 'backend/launcher_ui.py'
+      - 'backend/test_windows_progress.py'
+      - '.github/workflows/wizard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  progress:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: backend
+        run: python -m unittest -v test_wizard test_windows_progress
