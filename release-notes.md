@@ -1,4 +1,6 @@
-## Dashboard v1.7 Test 29
+## Dashboard v1.7 Test 30
 
-- Drag the top of the loading wizard to move it.
-- Click away to hide the wizard while startup or updates continue. Reopen start.bat to see progress, or choose Show status while the tray icon is available.
+- Rebuilt the 4000D Airflow grille with six triangular openings per cell, tapered the feet and aligned the base with the floor.
+- Recessed the USB and headset ports, added contacts and a tilted PSU rocker, and corrected the shading around the top controls.
+- Updated the Corsair badges and Cooler Master lettering while retaining the original internal hardware.
+- Restored natural spacing for Load, GB Used and power units on desktop and mobile.
