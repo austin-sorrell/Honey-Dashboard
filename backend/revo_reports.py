@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 from PIL import Image
 from storage import connect
-from telemetry import ACCOUNTS, NECTARS, MULTIPLIER
+from telemetry import ACCOUNTS, NECTARS, MULTIPLIER, nectar_levels
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rev_reports(account TEXT, message TEXT, ts INTEGER, payload TEXT, PRIMARY KEY(account,message));
@@ -45,7 +45,12 @@ def parse(embeds):
     for e in embeds:
         for f in e.get("fields", []):
             group = clean(f.get("name", "")).lower()
-            for line in clean(f.get("value", "")).splitlines():
+            text = clean(f.get("value", ""))
+            if group in ("nectar", "nectars", "nectar levels"):
+                report["nectars"].update(nectar_levels(text))
+            elif group.removesuffix(" nectar").capitalize() in NECTARS:
+                report["nectars"].update(nectar_levels(group + ": " + text))
+            for line in text.splitlines():
                 key, sep, val = line.partition(":")
                 if not sep:
                     continue
@@ -63,9 +68,10 @@ def parse(embeds):
                     if 0 <= v <= limit:
                         report["buffs"][name] = v
                 elif unit == "%" and 0 <= v <= 100:
-                    if key.capitalize() in NECTARS:
-                        report["nectars"][key.capitalize()] = v
-                    elif "planter" in group and re.fullmatch("[a-z ]{2,36}", key):
+                    nectar = key.removesuffix(" nectar").capitalize()
+                    if nectar in NECTARS:
+                        report["nectars"][nectar] = v
+                    elif "planter" in group and re.fullmatch("[a-z -]{2,36}", key):
                         report["planters"][key.title()] = v
                 elif key in ("honey earned", "hourly average") and unit in MULTIPLIER:
                     report["earned" if key == "honey earned" else "average"] = (

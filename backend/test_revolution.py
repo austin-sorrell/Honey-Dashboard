@@ -54,6 +54,18 @@ class Logs(unittest.TestCase):
             )
         }
 
+    def test_explicit_nectar_measurements(self):
+        self.feed([
+            (-180, "Starting Macro"),
+            (-150, "Detected Comforting Nectar: 46%"),
+            (-30, "Nectars: Comforting: 68% | Motivating: 71%"),
+            (-10, "Nectar Goals: Comforting: 100%"),
+            (-5, "Planter growth: Tacky in Pine Tree read 85%"),
+        ])
+        self.assertEqual(self.db.execute(
+            "SELECT name,value FROM nectar_samples ORDER BY ts,name"
+        ).fetchall(), [("Comforting",46), ("Comforting",68), ("Motivating",71)])
+
     def test_scheduler_dump_filtered_but_real_stalls_remain(self):
         dump = "Macro stall (phase=task_route task=dispenser-wealth-clock age=23s); slot_pool free=2 in_flight=0"
         self.feed([(-20, "Starting Macro"), (-10, "Macro stall: reconnecting"), (0, dump)])

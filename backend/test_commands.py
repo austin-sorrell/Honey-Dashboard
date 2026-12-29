@@ -54,6 +54,27 @@ class Commands(unittest.TestCase):
             self.assertEqual(sent, ["move-2"])
             self.assertEqual(result.result().json(), {"state": "sent"})
 
+    def test_planter_view(self):
+        path = "/api/commands/Main/planter-view"
+        self.assertEqual(self.client.post(path).status_code, 403)
+        with (
+            patch("planter_view.capture_studio", return_value=b"cropped") as grab,
+            ThreadPoolExecutor(1) as pool,
+        ):
+            job = pool.submit(self.client.post, path, headers=self.headers)
+            for _ in range(80):
+                if self.db.execute("select id from local_commands").fetchone():
+                    break
+                time.sleep(0.02)
+            process_command(self.db, "Alt1", True)
+            grab.assert_not_called()
+            process_command(self.db, "Main", True)
+            response = job.result()
+            grab.assert_called_once()
+            self.assertEqual(response.content, b"cropped")
+            self.assertIn("no-store", response.headers["cache-control"])
+            self.assertFalse(self.db.execute("select * from planter_frames").fetchall())
+
     def test_guards(self):
         for action in ["start", "stop", "pause", "unknown"]:
             self.assertEqual(

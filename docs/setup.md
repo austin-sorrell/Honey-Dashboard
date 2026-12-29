@@ -47,6 +47,18 @@ If the dashboard cannot start, use View log in the launcher. Check for a previou
 - **Event Logs** groups matching Revolution errors over five minutes. Expand the entry for its count and last occurrence. Check the Revolution log on the affected desktop at the displayed time for the original message. Dashboard does not expose raw error lines that could contain private data.
 - **Beesmas** toggles snow with the present button. Sweep the pointer along the snowy edge of a card to pack a snowball. Drag it and release it above a card to scatter the snow.
 
+## Nectars
+
+Select one account. Drag the red marker or the 48-hour slider to review the last available reading for each nectar at that time. Use the arrows beside the slider to step between observations. **Latest** returns to the most recent check.
+
+- Each ring shows the percentage and original reading time. The duration converts that percentage to a share of the 24-hour cap. A dash means no reading is available. Older timestamps turn amber after 75 minutes.
+- Readings come from [synced hourly reports](#optional-hourly-report-sync), explicit percentages when available in local logs, and connected telemetry. Dashboard keeps the last measurement per minute for incoming telemetry. Planter growth alone cannot establish how much nectar you received.
+- Colored bars connect recorded observations of the same planter. Dots show plantings, growth checks, reports and harvests. The rows describe history. They do not represent Revolution's three future cycles.
+
+For the actual schedule, open **Planters** in one unminimized Revolution window on the linked Windows desktop. Confirm the correct account in Revolution. Choose **Read Planters tab** in Dashboard. The worker checks for the standard Planters layout and returns a cropped snapshot of the visible interval, cursor and rings. It sends no keystrokes and changes no settings. If the layout isn't recognized, close any dialog and restore the normal window size. Remote capture requires a Dashboard password.
+
+Change the displayed interval in Revolution and choose **Refresh snapshot** to see another interval. The snapshot stays at its capture time when you move the history slider. The connected logs and hourly reports do not provide the full future rotation.
+
 ## Optional hourly report sync
 
 Graphs requires Discord sync to import original Revolution reports. The local log reader alone cannot supply the images.

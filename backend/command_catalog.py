@@ -9,21 +9,18 @@ from ctypes import wintypes
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
+from fastapi.responses import Response
 from storage import connect
 from revo_link import EXE
 
 ACTIONS = ("picker-open", "picker-close", "move-1", "move-2", "move-3", "pattern")
 TTL = 7
+STUDIO = "planter-view"
 
 
-def focus_revolution(user, current):
-    """Only switch away from Dashboard, never from an unrelated window."""
+def revolution_windows(user):
     import psutil
 
-    title = ctypes.create_unicode_buffer(512)
-    user.GetWindowTextW(wintypes.HWND(current), title, 512)
-    if "Dashboard" not in title.value:
-        return None
     matches = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -33,7 +30,7 @@ def focus_revolution(user, current):
         ):
             return True
         pid = wintypes.DWORD()
-        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        user.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
         try:
             if (
                 pid.value
@@ -46,6 +43,16 @@ def focus_revolution(user, current):
         return True
 
     user.EnumWindows(visit, 0)
+    return matches
+
+
+def focus_revolution(user, current):
+    """Only switch away from Dashboard, never from an unrelated window."""
+    title = ctypes.create_unicode_buffer(512)
+    user.GetWindowTextW(wintypes.HWND(current), title, 512)
+    if "Dashboard" not in title.value:
+        return None
+    matches = revolution_windows(user)
     if len(matches) != 1 or user.GetForegroundWindow() != current:
         return None
     target = matches[0]
@@ -137,20 +144,34 @@ def process_command(db, slot, present, send=send_shortcut):
             (ident, slot, time.time() - TTL, slot),
         ).rowcount:
             return
+    frame = None
     try:
-        if action not in ACTIONS:
+        if action not in ACTIONS and action != STUDIO:
             error = "Unknown shortcut."
         elif not present:
             error = "Open Revolution on the selected desktop."
+        elif action == STUDIO:
+            from planter_view import capture_studio
+
+            try:
+                frame = capture_studio()
+                error = ""
+            except ValueError as exc:
+                error = str(exc)
         else:
             error = send(action)
     except Exception:
         error = "Could not access this desktop. Restore Revolution and try again."
     with db:
-        db.execute(
+        updated = db.execute(
             "UPDATE local_commands SET state=?,error=? WHERE id=?",
             ("failed" if error else "sent", error, ident),
         )
+        if frame and updated.rowcount:
+            db.execute(
+                "INSERT OR REPLACE INTO planter_frames VALUES(?,?,?)",
+                (slot, ident, frame),
+            )
 
 
 def install_catalog(router, path):
@@ -160,7 +181,7 @@ def install_catalog(router, path):
     async def dispatch(slot: Slot, action: str, request: Request):
         if os.getenv("DASHBOARD_DEMO") == "1":
             raise HTTPException(403, "Shortcuts are unavailable in demo mode.")
-        if action not in ACTIONS:
+        if action not in ACTIONS and action != STUDIO:
             raise HTTPException(404, "Unknown shortcut")
         if request.headers.get("x-dashboard-command") != "1" or request.headers.get(
             "sec-fetch-site"
@@ -181,6 +202,7 @@ def install_catalog(router, path):
                 raise HTTPException(
                     403, "Set a Dashboard password on the host to use remote shortcuts."
                 )
+        ident = uuid.uuid4().hex
         db = await connect(path)
         try:
             await db.execute("BEGIN IMMEDIATE")
@@ -197,7 +219,6 @@ def install_catalog(router, path):
                 raise HTTPException(
                     409, "Wait a moment before sending another shortcut."
                 )
-            ident = uuid.uuid4().hex
             await db.execute(
                 "INSERT OR REPLACE INTO local_commands VALUES(?,?,?,?,'pending','')",
                 (slot, ident, action, now),
@@ -213,10 +234,31 @@ def install_catalog(router, path):
                 if row[0][0] == "failed":
                     raise HTTPException(409, row[0][1])
                 if row[0][0] == "sent":
+                    if action == STUDIO:
+                        frames = await db.execute_fetchall(
+                            "SELECT png FROM planter_frames WHERE account=? AND id=?",
+                            (slot, ident),
+                        )
+                        if not frames:
+                            raise HTTPException(
+                                409, "Restart Dashboard on this desktop and retry."
+                            )
+                        return Response(
+                            frames[0][0],
+                            media_type="image/png",
+                            headers={"Cache-Control": "private, no-store"},
+                        )
                     return {"state": "sent"}
             raise HTTPException(
                 504,
                 "No confirmation from this desktop. Check Revolution before retrying.",
             )
         finally:
-            await db.close()
+            try:
+                if action == STUDIO:
+                    await db.rollback()
+                    await db.execute("DELETE FROM local_commands WHERE id=?", (ident,))
+                    await db.execute("DELETE FROM planter_frames WHERE id=?", (ident,))
+                    await db.commit()
+            finally:
+                await db.close()

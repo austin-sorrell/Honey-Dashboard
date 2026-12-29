@@ -17,6 +17,19 @@ LABELS = {
 }
 
 
+def nectar_levels(clean):
+    result = {}
+    for name in NECTARS:
+        match = re.search(
+            r"\b" + name + r"(?:\s+nectar)?\s*(?:[:=|]|[–\-]\s)?\s*(\d+(?:\.\d+)?)\s*%",
+            clean,
+            re.IGNORECASE,
+        )
+        if match and 0 <= float(match[1]) <= 100:
+            result[name] = float(match[1])
+    return result
+
+
 def parse_payload(payload, *, summary_limit=160):
     embeds = payload.get("embeds", [])
     if not isinstance(embeds, list):
@@ -57,14 +70,7 @@ def parse_payload(payload, *, summary_limit=160):
     if isinstance(content, str) and content.startswith("Uptime:") and result.get("session", 0) < 0:
         for key in ("balance", "session", "hph"):
             result.pop(key, None)
-    for name in NECTARS:
-        match = re.search(
-            name + r"(?:\s+nectar)?\s*[:=|–\-]?\s*(\d+(?:\.\d+)?)\s*%",
-            clean,
-            re.IGNORECASE,
-        )
-        if match and 0 <= float(match[1]) <= 100:
-            result[name] = float(match[1])
+    result.update(nectar_levels(clean))
     uptime = re.search(
         r"(?:up\s*time|session (?:time|duration))\s*[:=\-]?\s*([^\n|]+)",
         clean,

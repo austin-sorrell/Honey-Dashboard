@@ -35,7 +35,9 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         from nectar_snapshot import snapshot
         db = await connect(db_path)
         try:
-            return await snapshot(db, account, int(time.time()))
+            await db.execute("BEGIN")
+            return JSONResponse(await snapshot(db, account, int(time.time())),
+                                headers={"Cache-Control": "private, no-store"})
         finally:
             await db.close()
 
@@ -123,7 +125,7 @@ def install_routes(app, db_path, data_dir, authorized, signer):
             raise HTTPException(404, "Account no longer exists")
         report_settings.clear(slot)
         files = await rows(db, "SELECT filename FROM images WHERE account=?", (slot,))
-        for table in ("local_commands", "honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
+        for table in ("local_commands", "nectar_samples", "planter_frames", "honey_frames", "images", "metrics", "events", "hourly", "avatars", "captures", "preferred", "workers", "rev_sources","rev_sessions","hud_demand","rev_reports","rev_sync","rev_labels","live_samples"):
             await db.execute(f"DELETE FROM {table} WHERE account=?", (slot,))
         await db.commit()
         for file in files:

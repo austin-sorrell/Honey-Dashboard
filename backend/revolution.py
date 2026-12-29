@@ -8,6 +8,15 @@ import time
 import uuid
 from pathlib import Path
 
+from telemetry import NECTARS, nectar_levels
+from storage import SAVE_NECTAR, TRIM_NECTAR
+
+# Ignore goals, settings and planner diagnostics even if they contain percentages.
+NECTAR_LINE = re.compile(
+    r"^(?:(?:Detected|Current) )?(?:Nectar(?:s| levels)?|(?:"
+    + "|".join(NECTARS) + r")(?: Nectar)?)\s*[:=]", re.I
+)
+
 LINE = re.compile(
     r"^\[?([0-2]\d:[0-5]\d:[0-5]\d)\]\s+(?:\[\w+\] )?(DEBUG|INFO|SUCCESS|WARN(?:ING)?|ERROR):\s*(.*)"
 )
@@ -197,6 +206,14 @@ class Reader:
                 # A cursor timestamp is not proof of macro activity. Idle debug
                 # output must not move the session clock or refresh its heartbeat.
                 if len(body) <= 220 and not PRIVATE.search(body):
+                    if "%" in body and NECTAR_LINE.match(body):
+                        levels = nectar_levels(body)
+                        if levels:
+                            self.db.executemany(SAVE_NECTAR, [
+                                (self.slot, anchor // 60, name, anchor, value, "Revolution log")
+                                for name, value in levels.items()
+                            ])
+                            self.db.execute(TRIM_NECTAR, (self.slot, now // 60 - 2880))
                     body = kill_summary(body, st)
                 if clock and (
                     pollen_percent(body) is not None

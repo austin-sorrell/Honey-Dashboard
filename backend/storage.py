@@ -29,6 +29,10 @@ CREATE INDEX IF NOT EXISTS account_ts ON events(account, ts);
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS event_totals ON events(account,received);
 CREATE INDEX IF NOT EXISTS notification_events ON events(id) WHERE {NOTICE_FILTER};
+CREATE TABLE IF NOT EXISTS nectar_samples (
+    account TEXT, minute INTEGER, name TEXT, ts INTEGER, value REAL, source TEXT,
+    PRIMARY KEY(account,minute,name)
+);
 CREATE TABLE IF NOT EXISTS metrics (
     account TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, ts INTEGER NOT NULL,
     PRIMARY KEY(account,name)
@@ -115,6 +119,14 @@ class InactiveAccount(Exception):
     pass
 
 
+# Both the desktop worker and webhook retain the last measurement of each
+# minute, with its exact original timestamp. Higher-frequency HUD data is separate.
+SAVE_NECTAR = """INSERT INTO nectar_samples VALUES(?,?,?,?,?,?)
+    ON CONFLICT(account,minute,name) DO UPDATE SET ts=excluded.ts,value=excluded.value,
+    source=excluded.source WHERE excluded.ts>=nectar_samples.ts"""
+TRIM_NECTAR = "DELETE FROM nectar_samples WHERE account=? AND minute<?"
+
+
 async def insert_event(db, account, ts, received, summary, kind, raw, metrics, images):
     await db.execute(
         "INSERT OR IGNORE INTO accounts(id,name) VALUES (?,?)",
@@ -124,6 +136,11 @@ async def insert_event(db, account, ts, received, summary, kind, raw, metrics, i
         await db.execute_fetchall("SELECT active FROM accounts WHERE id=?", (account,))
     )[0][0]:
         raise InactiveAccount(account)
+    readings = [(account, ts // 60, n, ts, metrics[n], "Telemetry") for n in NECTARS
+                if type(metrics.get(n)) in (int, float) and 0 <= metrics[n] <= 100]
+    if readings:
+        await db.executemany(SAVE_NECTAR, readings)
+        await db.execute(TRIM_NECTAR, (account, received // 60 - 2880))
     if "clock" in metrics:
         last = await db.execute_fetchall("SELECT ts FROM metrics WHERE account=? AND name='archived_sample'", (account,))
         archive = not last or ts - last[0][0] >= 60
