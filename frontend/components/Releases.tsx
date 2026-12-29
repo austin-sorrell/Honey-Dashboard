@@ -19,7 +19,11 @@ type Release = {
 }
 export function useReleaseFeed(locked: boolean) {
   const [data, setData] = useState<{
-    items: Release[]; installed?: string; outdated?: boolean; cached?: boolean
+    items: Release[]
+    installed?: string
+    updateFile?: string
+    outdated?: boolean
+    cached?: boolean
   }>({ items: [] })
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState(false)
@@ -34,7 +38,8 @@ export function useReleaseFeed(locked: boolean) {
       setBusy(true)
       try {
         const res = await fetch('/api/releases?refresh=' + refresh, {
-          signal: ctl.signal, cache: 'no-store',
+          signal: ctl.signal,
+          cache: 'no-store',
         })
         if (!res.ok) throw Error()
         const next = await res.json()
@@ -59,7 +64,13 @@ export function useReleaseFeed(locked: boolean) {
       document.removeEventListener('visibilitychange', poll)
     }
   }, [epoch, locked])
-  return { ...data, outdated: !err && data.outdated, busy, err, refresh: () => setEpoch(n => n + 1) }
+  return {
+    ...data,
+    outdated: !err && data.outdated,
+    busy,
+    err,
+    refresh: () => setEpoch((n) => n + 1),
+  }
 }
 type ReleaseFeed = ReturnType<typeof useReleaseFeed>
 
@@ -130,7 +141,8 @@ function DashboardHistory() {
 
 function MacroReleases({ feed }: { feed: ReleaseFeed }) {
   const { items, busy, cached, err, refresh, installed, outdated } = feed
-  const [query, setQuery] = useState(''), [sort, setSort] = useState('newest')
+  const [query, setQuery] = useState(''),
+    [sort, setSort] = useState('newest')
   useWarning(err, 'GitHub releases are unavailable. Use Refresh to retry.')
   const filtered = items.filter((r) =>
     (r.name + ' ' + r.tag_name).toLowerCase().includes(query.toLowerCase()),
@@ -140,15 +152,15 @@ function MacroReleases({ feed }: { feed: ReleaseFeed }) {
     <>
       <div className="view-toolbar">
         <span>
-          {installed ? 'Installed ' + installed : busy ? 'Checking version…' : 'Installed version unknown'}
+          {installed
+            ? 'Installed ' + installed
+            : busy
+              ? 'Checking version…'
+              : 'Installed version unknown'}
           {outdated && ' · Update available'}
           {cached && ' · Saved releases'}
         </span>
-        <button
-          className="subtle-btn"
-          disabled={busy}
-          onClick={refresh}
-        >
+        <button className="subtle-btn" disabled={busy} onClick={refresh}>
           <RefreshCw size={14} />
           {busy ? 'Loading…' : 'Refresh'}
         </button>
@@ -157,7 +169,7 @@ function MacroReleases({ feed }: { feed: ReleaseFeed }) {
         <p role="alert">GitHub is unavailable. Use Refresh to try again.</p>
       )}
       {items.length ? (
-        <ReleaseCard key={items[0].tag_name} release={items[0]} />
+        <ReleaseCard key={items[0].tag_name} feed={feed} release={items[0]} />
       ) : (
         busy && <p role="status">Loading latest release…</p>
       )}
@@ -216,7 +228,110 @@ function MacroReleases({ feed }: { feed: ReleaseFeed }) {
   )
 }
 
-function ReleaseCard({ release: r }: { release: Release }) {
+type Update = {
+  phase: string
+  percent?: number
+  message?: string
+  version?: string
+  name?: string
+}
+function WindowsUpdate({
+  feed,
+  version,
+}: {
+  feed: ReleaseFeed
+  version: string
+}) {
+  const [job, setJob] = useState<Update>({ phase: 'idle' })
+  const [failure, setFailure] = useState('')
+  const [starting, setStarting] = useState(false)
+  const running = job.phase === 'downloading' || job.phase === 'waiting'
+  const file = feed.updateFile
+  useEffect(() => {
+    let disposed = false
+    let timer: ReturnType<typeof setTimeout>
+    async function poll() {
+      try {
+        const response = await fetch('/api/releases/update', {
+          cache: 'no-store',
+        })
+        if (!response.ok) throw Error()
+        const current: Update = await response.json()
+        if (disposed) return
+        setJob(current)
+        if (current.phase === 'done' && current.version === version && file)
+          feed.refresh()
+        if (['waiting', 'downloading'].includes(current.phase))
+          timer = setTimeout(poll, 1200)
+      } catch {
+        if (!disposed && running) timer = setTimeout(poll, 3000)
+      }
+    }
+    if (!starting) void poll()
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+    }
+  }, [starting, running, version])
+  async function update() {
+    setFailure('')
+    setStarting(true)
+    try {
+      const res = await fetch(
+        '/api/releases/update?version=' + encodeURIComponent(version),
+        { method: 'POST', headers: { 'X-Dashboard-Command': '1' } },
+      )
+      const result = await res.json()
+      if (!res.ok) throw Error(result.detail || 'Refresh releases and retry.')
+      setJob(result)
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Update unavailable.')
+    } finally {
+      setStarting(false)
+    }
+  }
+  if (running || starting)
+    return (
+      <div role="status" className="revo-progress">
+        {starting
+          ? 'Checking release…'
+          : job.phase === 'waiting'
+            ? 'Close Revolution to finish. Dashboard will retry for up to 10 minutes.'
+            : 'Downloading and verifying · ' + job.percent + '%'}
+        <progress value={job.percent || 0} max={100} />
+      </div>
+    )
+  if (!file)
+    return job.phase === 'done' &&
+      job.version === version &&
+      feed.installed === version ? (
+      <p role="status">Updated {job.name}. Open Revolution as usual.</p>
+    ) : null
+  return (
+    <>
+      <button
+        className="windows-download"
+        disabled={feed.busy || feed.err}
+        onClick={update}
+      >
+        <Download size={16} />
+        Update Revolution Macro
+      </button>
+      <small className="revo-target">
+        Updates {file} in place and keeps a backup. Close Revolution to finish.
+      </small>
+      {(failure || job.phase === 'error') && <p role="alert">{failure || job.message}</p>}
+    </>
+  )
+}
+
+function ReleaseCard({
+  release: r,
+  feed,
+}: {
+  release: Release
+  feed: ReleaseFeed
+}) {
   const version = r.tag_name.replace(/^v/i, '')
   const date = new Date(r.published_at).toLocaleDateString('en-US', {
     month: 'short',
@@ -261,14 +376,19 @@ function ReleaseCard({ release: r }: { release: Release }) {
             </time>
           </div>
         </header>
+        <WindowsUpdate feed={feed} version={r.tag_name} />
         <a
-          className="windows-download"
+          className={feed.updateFile ? 'macro-guide' : 'windows-download'}
           href={win?.url || r.html_url}
           rel="noreferrer"
           target="_blank"
         >
           <Download size={16} />
-          {win ? 'Download for Windows' : 'View release on GitHub'}
+          {feed.updateFile
+            ? 'Download EXE only'
+            : win
+              ? 'Download for Windows'
+              : 'View release on GitHub'}
         </a>
         {win && (
           <div className="macro-check">

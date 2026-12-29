@@ -658,6 +658,10 @@ class Wizard:
             self.preference.parent.mkdir(parents=True, exist_ok=True)
             self.source.write_text(self.folder, encoding="utf-8")
             self.preference.write_text(self.slot, encoding="utf-8")
+            # Keep the update target separate from the auto-open preference.
+            self.exe_file.with_name("revolution-selected.txt").write_text(
+                self.exe, encoding="utf-8"
+            )
             self.exe_file.write_text(
                 self.exe if self.auto.get() else "", encoding="utf-8"
             )

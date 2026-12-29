@@ -72,7 +72,6 @@ def local_executable():
     import ctypes
     import psutil
     from revo_link import EXE
-    from session_paths import INSTALL
 
     def session(pid):
         sid = ctypes.c_ulong()
@@ -94,8 +93,20 @@ def local_executable():
             paths.add(Path(path))
     if paths:
         return next(iter(paths)) if len(paths) == 1 else None
+    return configured_executable()
+
+
+def configured_executable():
+    from revo_link import EXE
+    from session_paths import INSTALL
+
+    if os.name != "nt":
+        return None
     key = hashlib.sha256(str(INSTALL).casefold().encode()).hexdigest()[:16]
     config = Path(os.environ["LOCALAPPDATA"]) / "Dashboard" / key / "revolution-exe.txt"
+    selection = config.with_name("revolution-selected.txt")
+    if selection.is_file():
+        config = selection
     if config.is_file():
         path = Path(config.read_text(encoding="utf-8").strip())
         if path.is_absolute() and EXE.fullmatch(path.name):

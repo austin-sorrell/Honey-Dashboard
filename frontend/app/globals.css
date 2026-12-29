@@ -2389,3 +2389,7 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
   border-radius: 50%;
   background: #ff453a;
 }
+.macro-release button.windows-download{background:linear-gradient(125deg,#438aff,#236ce6 17%,#1356c8);color:white;justify-content:center;gap:8px;min-height:42px;border-radius:10px;width:100%;font-size:15px;font-weight:600}
+.macro-downloads .revo-target,.revo-progress{margin:10px 0;line-height:1.5}
+.revo-progress progress{display:block;width:100%;accent-color:#438aff;margin-top:8px}
+.macro-downloads a.macro-guide:has(svg){display:inline-flex;gap:6px;align-items:center}

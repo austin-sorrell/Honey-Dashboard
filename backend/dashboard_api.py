@@ -155,17 +155,22 @@ def install_routes(app, db_path, data_dir, authorized, signer):
         finally:
             await db.close()
 
+    import macro_update
     cached = {}
 
-    async def release_response(items, saved=False):
+    async def release_response(request, items, saved=False):
         status = await run_in_threadpool(installed_status, items)
+        if not saved and status["outdated"] and macro_update.local(request):
+            path = await run_in_threadpool(macro_update.target, items)
+            if path:
+                status["updateFile"] = path.name
         return {"items": items, **status, "cached": saved}
 
     @router.get("/releases")
     async def releases(request: Request, refresh: bool = False):
         now = time.monotonic()
         if cached and now - cached["at"] < (15 if refresh else 1800):
-            return await release_response(cached["items"])
+            return await release_response(request, cached["items"])
         try:
             items = []
             page = 1
@@ -181,12 +186,14 @@ def install_routes(app, db_path, data_dir, authorized, signer):
                 page += 1
             items = stable_releases(items)
             cached.update(at=now, items=items)
-            return await release_response(items)
+            return await release_response(request, items)
         except httpx.HTTPError:
             if cached:
-                return await release_response(cached["items"], True)
+                return await release_response(request, cached["items"], True)
             saved = json.loads(Path(__file__).with_name("releases.json").read_text(encoding="utf-8"))
-            return await release_response(saved["items"], True)
+            return await release_response(request, saved["items"], True)
+
+    macro_update.register_updates(router, releases)
 
     client_id = os.getenv("DISCORD_CLIENT_ID")
     secret = os.getenv("DISCORD_CLIENT_SECRET")

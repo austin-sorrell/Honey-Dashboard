@@ -12,7 +12,7 @@ Run **start.bat** from that same folder in each RDP desktop. Assign a distinct s
 
 ## Daily use and updates
 
-During the startup check, **Skip update** continues with the installed version. **×** or **Esc** closes the launcher. The check times out after 15 seconds. Tray **Auto Update** allows 45 seconds, and cancelling it keeps Dashboard running. Once installation begins, let it finish.
+During the startup check, **Skip update** continues with the installed version. **Esc** closes the launcher. The check times out after 15 seconds. Tray **Auto Update** allows 45 seconds, and cancelling it keeps Dashboard running. Once installation begins, let it finish.
 
 If an older launcher cannot check GitHub, exit it and run `start.bat --update` from the installation folder to select a trusted Dashboard.zip without a network check.
 
@@ -21,6 +21,14 @@ Use **start.bat** or the Dashboard shortcut. The launcher moves to the Windows n
 When the shared services are stopped, startup checks for a newer **updates/Dashboard.zip** in the installation and then the latest public GitHub release of **austin-sorrell/Honey-Dashboard**. Releases need a tag like **v1.7.1**, matching package version, and a **Dashboard.zip** asset with a GitHub SHA-256 digest. Dashboard stages new files separately, activates them after a successful build and keeps the installed version if the check or build fails. Local ZIPs must come from a trusted source. Keep the installation writable only by trusted users. **Install update ZIP…** in the tray also accepts a newer ZIP directly. Automatic updates do not change Revolution.
 
 For a same-version replacement, exit Dashboard in all desktops and back up the installation. Merge the extracted Dashboard folder into the existing one, replacing matching files. Keep the original backend/.env, telemetry.sqlite3, uploads and .session directory. The previous Setup.bat, Choose-account.bat, Update.bat and initalize.bat can be removed. Open start.bat.
+
+### Updating Revolution Macro on Windows
+
+On the Dashboard host, open **localhost → Releases → Revolution Macro** and choose **Update Revolution Macro**. Dashboard checks the linked EXE against GitHub’s stable release checksums and downloads the matching Windows asset. If Revolution is running, close it normally within ten minutes. The download continues if you leave the page. Keep Dashboard running until installation finishes, then reopen Revolution as usual.
+
+Only the configured EXE changes. Its folder, filename (including numbered copies), shortcuts and settings files stay in place. Dashboard keeps the previous executable beside it with a `.dashboard.bak` suffix. To restore it, close Revolution, move the new EXE aside and remove that suffix. Revolution may migrate its own settings when it launches.
+
+If only **Download for Windows** appears, check that you opened localhost, the linked copy is an older verified stable build, and the release feed is current. Use **Change account or EXE** in the tray to select your copy if necessary. The updater never chooses a different running copy or an RDP account’s file.
 
 ## Access and recovery
 
