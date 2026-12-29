@@ -1,4 +1,5 @@
 [
+  ["1.7 Test 31", "Click away to minimize the loading wizard. Restore it from the taskbar while work continues, then find Dashboard in the tray."],
   ["1.7 Test 30", "Rebuilt the 4000D Airflow grille, tapered feet and recessed controls. Corrected the case and cooler markings, floor contact and hardware label spacing."],
   ["1.7 Test 29", "Drag the wizard by its top edge. Click away to hide it and run start.bat again to restore progress."],
   ["1.7 Test 28", "Group Finder now uses the board icons, centered layout, compact server rows and equipment tiles."],

@@ -1,6 +1,7 @@
 """Windows setup and session manager for the dashboard."""
 
 import ctypes
+from ctypes import wintypes
 import hashlib
 import guided
 import time
@@ -36,7 +37,13 @@ class Wizard:
         if sys.platform == "win32":
             self.user32 = ctypes.WinDLL("user32")
             self.user32.GetForegroundWindow.restype = ctypes.c_void_p
-            self.user32.GetActiveWindow.restype = ctypes.c_void_p
+            self.user32.GetActiveWindow.restype = wintypes.HWND
+            self.user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+            self.user32.GetAncestor.restype = wintypes.HWND
+            self.user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+            self.user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LONG]
+            self.user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            self.user32.IsIconic.argtypes = [wintypes.HWND]
         self.window = window
         self.events = queue.Queue()
         self.processes = []
@@ -62,11 +69,6 @@ class Wizard:
         if sys.platform == "win32":
             window.attributes("-toolwindow", True)
         self.splash = Splash(window)
-        self.cancel_button = tk.Button(
-            self.splash, text="×", font=("Segoe UI", 15), bg=BG, fg=FG,
-            activebackground="#39393b", activeforeground=FG, relief="flat",
-            borderwidth=0, cursor="hand2", command=self.close,
-        )
         self.skip_button = tk.Button(
             self.splash, text="Skip update", bg=BG, fg=FG, relief="flat",
             activebackground="#39393b", activeforeground=FG, cursor="hand2",
@@ -131,7 +133,7 @@ class Wizard:
         win = self.window
         win.withdraw()
         win.overrideredirect(loading)
-        win.attributes("-topmost", loading)
+        win.attributes("-topmost", False)
         if loading:
             width, height = 560, 320
         else:
@@ -145,13 +147,39 @@ class Wizard:
         y = max(0, (win.winfo_screenheight() - height) // 2)
         win.geometry(f"{width}x{height}+{x}+{y}")
         if loading:
+            if sys.platform == "win32":
+                # Tk normally hides borderless tool windows from the taskbar.
+                # Tk creates the native wrapper on first map. Hide it while
+                # changing its style so the shell registers the taskbar button.
+                win.deiconify()
+                win.update_idletasks()
+                win.withdraw()
+                hwnd = self.progress_handle()
+                style, extended = -16, -20
+                app_window, tool_window, minimize_box = 0x40000, 0x80, 0x20000
+                flags = self.user32.GetWindowLongW(hwnd, extended)
+                self.user32.SetWindowLongW(hwnd, extended, (flags & ~tool_window) | app_window)
+                flags = self.user32.GetWindowLongW(hwnd, style)
+                self.user32.SetWindowLongW(hwnd, style, flags | minimize_box)
             self.restore_progress()
         else:
             win.deiconify()
             win.lift()
 
+    def progress_handle(self):
+        # GA_ROOT resolves Tk's inner widget to the native top-level window.
+        return self.user32.GetAncestor(self.window.winfo_id(), 2)
+
+    def minimized(self):
+        if sys.platform == "win32":
+            return bool(self.user32.IsIconic(self.progress_handle()))
+        return self.window.state() != "normal"
+
     def restore_progress(self):
-        self.window.deiconify()
+        if sys.platform == "win32" and self.minimized():
+            self.user32.ShowWindow(self.progress_handle(), 9)  # SW_RESTORE
+        else:
+            self.window.deiconify()
         self.window.lift()
         self.splash.focus_force()
         self.splash_active = False
@@ -167,7 +195,9 @@ class Wizard:
         if foreground and foreground == self.user32.GetActiveWindow():
             self.splash_active = True
         elif foreground and self.splash_active:
-            self.window.withdraw()
+            # SW_SHOWMINNOACTIVE leaves focus on the app the user clicked.
+            if not self.minimized():
+                self.user32.ShowWindow(self.progress_handle(), 7)
             self.splash_active = False
 
     def dismiss_progress(self):
@@ -179,7 +209,7 @@ class Wizard:
 
     def show_progress(self, message, fraction):
         self.busy = True
-        # Withdrawal keeps the splash placed, even across install phases.
+        # Keep the current window state across all installation phases.
         continuing = self.splash.winfo_manager() and self.window.overrideredirect()
         self.splash.show(message, fraction)
         if not continuing:
@@ -220,7 +250,6 @@ class Wizard:
         startup = not self.running
         app = None if startup else self.app
         self.show_progress("Checking for updates…", 0.05)
-        self.cancel_button.place(relx=1, x=-12, y=10, anchor="ne", width=34, height=34)
         if startup:
             self.skip_button.place(x=22, y=12, height=32)
         self.check_timer = self.window.after(
@@ -245,7 +274,6 @@ class Wizard:
         self.check.set()
         self.check = None
         self.window.after_cancel(self.check_timer)
-        self.cancel_button.place_forget()
         self.skip_button.place_forget()
         self.busy = False
 
@@ -353,10 +381,7 @@ class Wizard:
         elif cmd == "ready":
             self.tray_ready = True
             self.set_title(self.heading.cget("text"))
-            if self.watching:
-                self.hide_progress()
-            else:
-                self.position()
+            self.hide_progress()
         elif cmd == "show":
             self.position()
             self.window.geometry("560x320")
@@ -948,16 +973,16 @@ class Wizard:
             if event == "installed":
                 self.pending_release = None
                 if self.tray_update:
-                    self.tray_update = False
                     self.begin(False)
                 else:
                     self.configure_link()
                 continue
             if event == "ready":
                 self.running = True
-                self.window.attributes("-topmost", False)
                 self.splash.status("Dashboard is ready", 1)
-                webbrowser.open(URL)
+                if not self.tray_update and not self.minimized():
+                    webbrowser.open(URL)
+                self.tray_update = False
                 self.heading.config(
                     text="Waiting for Revolution"
                     if self.watching
