@@ -24,6 +24,7 @@ class WindowTests(unittest.TestCase):
         with patch.object(wizard, "begin"):
             w = wizard(root)
         w.running = True
+        w.app = Path(__file__).resolve().parents[1]
         w.tray = object()
         w.processes = [type('Service', (), {'poll': lambda self: None})()]
         root.report_callback_exception = lambda *args: self.fail(str(args))

@@ -20,7 +20,7 @@ import webbrowser
 from start_session import ROOT, STATE, active_release, launch, listening, wait_ready
 from launcher_ui import Splash
 from services import prepare
-from session_updates import candidate
+from session_updates import candidate, package_version
 
 URL = "http://localhost:3000"
 BG = "#0b0c0f"
@@ -63,7 +63,8 @@ class Wizard:
         self.manual_mode = "--choose-slot" in sys.argv
         self.setup = True
         self.running = False
-        window.title("Dashboard")
+        version = ".".join(map(str, package_version(Path(__file__).resolve().parents[1])))
+        window.title(f"Dashboard · Launcher {version}")
         window.configure(bg=BG)
         window.withdraw()
         self.logo = tk.PhotoImage(file=str(Path(__file__).resolve().parents[1] / "frontend/public/icon-192.png"))
