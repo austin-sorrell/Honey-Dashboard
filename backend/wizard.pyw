@@ -1,5 +1,6 @@
 """Windows setup and session manager for the dashboard."""
 
+import ctypes
 import hashlib
 import guided
 import time
@@ -29,7 +30,13 @@ SLOTS = ("Main", "Alt1", "Alt2", "Alt3", "Alt4")
 
 
 class Wizard:
-    def __init__(self, window):
+    def __init__(self, window, restore_requested=lambda: False):
+        self.restore_requested = restore_requested
+        self.splash_active = False
+        if sys.platform == "win32":
+            self.user32 = ctypes.WinDLL("user32")
+            self.user32.GetForegroundWindow.restype = ctypes.c_void_p
+            self.user32.GetActiveWindow.restype = ctypes.c_void_p
         self.window = window
         self.events = queue.Queue()
         self.processes = []
@@ -65,6 +72,8 @@ class Wizard:
             activebackground="#39393b", activeforeground=FG, cursor="hand2",
             command=self.skip_check,
         )
+        if sys.platform != "win32":
+            window.bind("<FocusOut>", lambda _: window.after_idle(self.dismiss_progress))
         window.bind("<Escape>", lambda _: self.close() if self.check else None)
         panel = tk.Frame(window, bg=BG, padx=32, pady=26)
         panel.pack(fill="both", expand=True)
@@ -135,14 +144,45 @@ class Wizard:
         x = max(0, (win.winfo_screenwidth() - width) // 2)
         y = max(0, (win.winfo_screenheight() - height) // 2)
         win.geometry(f"{width}x{height}+{x}+{y}")
-        win.deiconify()
-        win.lift()
+        if loading:
+            self.restore_progress()
+        else:
+            win.deiconify()
+            win.lift()
+
+    def restore_progress(self):
+        self.window.deiconify()
+        self.window.lift()
+        self.splash.focus_force()
+        self.splash_active = False
+        self.check_foreground()
+
+    def check_foreground(self):
+        # Borderless windows can miss Tk FocusOut. Arm only after Windows has
+        # activated us, so a slow first map cannot immediately hide the splash.
+        if (sys.platform != "win32" or not self.busy or not self.window.overrideredirect()
+                or not self.window.winfo_ismapped()):
+            return
+        foreground = self.user32.GetForegroundWindow()
+        if foreground and foreground == self.user32.GetActiveWindow():
+            self.splash_active = True
+        elif foreground and self.splash_active:
+            self.window.withdraw()
+            self.splash_active = False
+
+    def dismiss_progress(self):
+        # Ignore focus changes between the splash and its own controls.
+        focus = self.window.focus_get()
+        if (self.busy and self.window.overrideredirect()
+                and (focus is None or focus.winfo_toplevel() is not self.window)):
+            self.window.withdraw()
 
     def show_progress(self, message, fraction):
         self.busy = True
+        # Withdrawal keeps the splash placed, even across install phases.
+        continuing = self.splash.winfo_manager() and self.window.overrideredirect()
         self.splash.show(message, fraction)
-        # Keep one window visible across the check, install and launch phases.
-        if not self.splash.winfo_ismapped() or not self.window.overrideredirect():
+        if not continuing:
             self.position(True)
 
     def hide_progress(self):
@@ -297,7 +337,11 @@ class Wizard:
                 pass
 
     def tray_action(self, proc, cmd):
-        if self.tray is not proc or self.busy:
+        if self.tray is not proc:
+            return
+        if self.busy:
+            if cmd in ("show", "open"):
+                self.restore_progress()
             return
         if cmd == "failed":
             self.stop_tray()
@@ -798,6 +842,16 @@ class Wizard:
             self.events.put(("error", str(exc)))
 
     def poll(self):
+        self.check_foreground()
+        if self.restore_requested():
+            if self.busy:
+                self.restore_progress()
+            elif self.running:
+                webbrowser.open(URL)
+            else:
+                self.window.deiconify()
+                self.window.lift()
+                self.window.focus_force()
         while not self.events.empty():
             event, message = self.events.get()
             if event == "guided":
@@ -976,13 +1030,19 @@ class Wizard:
 
 
 def main():
-    import ctypes
-
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.restype = ctypes.c_void_p
     key = hashlib.sha256(str(ROOT).casefold().encode()).hexdigest()[:16]
     mutex = kernel.CreateMutexW(None, False, "Local\\Dashboard-" + key)
-    if mutex and ctypes.get_last_error() == 183:
+    duplicate = mutex and ctypes.get_last_error() == 183
+    # Auto-reset signal shared only by launchers for this install and desktop.
+    kernel.CreateEventW.restype = ctypes.c_void_p
+    kernel.SetEvent.argtypes = [ctypes.c_void_p]
+    kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    restore = kernel.CreateEventW(None, False, False, "Local\\Dashboard-restore-" + key)
+    if duplicate:
+        if restore and ctypes.get_last_error() == 183 and kernel.SetEvent(restore):
+            return
         if listening(3000):
             webbrowser.open(URL)
         else:
@@ -991,7 +1051,7 @@ def main():
             )
         sys.exit()
     window = tk.Tk()
-    Wizard(window)
+    Wizard(window, lambda: bool(restore) and kernel.WaitForSingleObject(restore, 0) == 0)
     window.mainloop()
 
 
