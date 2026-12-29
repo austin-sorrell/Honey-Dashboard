@@ -2272,6 +2272,7 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
 .hardware-monitor .hw-card::before {content:none}
 .hardware-monitor .hw-card.hot {border-color:var(--hud-edge)}
 .hardware-monitor .hw-card strong {letter-spacing:-.035em}
+.hardware-monitor .hw-card strong em {font:500 12px/1.4 var(--ui);letter-spacing:normal;white-space:nowrap;margin-inline-start:2px}
 .shell .hardware-header button.hw-status {
   background:rgba(18,20,24,.75);border:1px solid #ffffff1a;border-radius:24px;
   padding:8px 14px;font-size:13px;font-weight:500;backdrop-filter:blur(8px);color:#e7e9ed;

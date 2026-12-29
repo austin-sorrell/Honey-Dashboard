@@ -85,10 +85,22 @@ def bake(meshes, samples):
             (p[:, 0] - 214, p[:, 1] - np.clip(p[:, 1], 278, 396), p[:, 2] - 105)
         )
         light += [0.32, 0.48, 1.04] / (1 + (d * d).sum(1)[:, None] / 520) ** 1.55
+        if name == "alloy":
+            shield = (abs(p[:, 0] - 8.5) < 0.01) & (n[:, 0] < -0.99)
+            light[shield] = 0.79
+            local[shield] = 0.85
         if name == "enamel":
             # Avoid interpolating near-field shadows across the entire punched
             # back panel between cutouts on this single plane.
             rear = (abs(p[:, 0] - 7) < 0.01) & (n[:, 0] < -0.99)
+            # Long triangles between the sockets used to spread local contact
+            # shadows across the roof. Only shade the recessed walls there.
+            roof = (abs(p[:, 1] - 464.5) < 0.01) & (n[:, 1] > 0.99)
+            light[roof] = 0.96
+            local[roof] = 0.98
+            face = (abs(p[:, 0] - 446.525) < 0.01) & (n[:, 0] > 0.99)
+            light[face] = 0.92
+            local[face] = 0.95
             light[rear] = 0.87
             local[rear] = 0.92
         # Blocked studio reflections should also fall off in narrow recesses.

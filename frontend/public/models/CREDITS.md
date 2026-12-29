@@ -4,6 +4,8 @@ The 4000D Airflow model in `pc.glb` is a procedural assembly built in millimetre
 
 ## Reference dimensions and photographs
 
+- The front badge and fan hub markings follow the [Corsair sail emblem](https://cwsmgmt.corsair.com/img/reusable/corsair-logo.svg). The Cooler Master marking is cosmetic. The existing cooler dimensions are unchanged.
+
 - [Corsair 4000D Airflow](https://www.corsair.com/us/en/p/pc-cases/cc-9011200-ww/4000d-airflow-tempered-glass-mid-tower-atx-case-black-cc-9011200-ww) and [quick start guide](https://assets.corsair.com/image/upload/corsairmedia/sys_master/productcontent/WW_4000D_4000D_Airflow_QSG_WEB_AA.pdf). The enclosure measures 453 × 230 × 466 mm including the feet. The power button, USB-A, USB-C, headset socket and reset are on the roof.
 - [MSI GeForce RTX 3060 Ventus 2X 12G OC](https://storage-asset.msi.com/datasheet/vga/global/GeForce-RTX-3060-VENTUS-2X-12G-OC.pdf). The twin-fan card uses a 235 × 124 × 42 mm reference envelope.
 - [Noctua NH-U12S chromax.black](https://noctua.at/en/nh-u12s-chromax-black/specification). The tower uses the 45 mm fin stack, 50 fins and five 6 mm heatpipes with a lit replacement fan.

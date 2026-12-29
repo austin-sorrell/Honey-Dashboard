@@ -91,9 +91,9 @@ export default function Hardware({active}:{active:number}){
   },[paused])
   const memPct=reading&&reading.ram_total?100*reading.ram_used/reading.ram_total:null
   const blocks=[
-    {id:'cpu',title:'Processor',icon:Cpu,name:reading?.cpu_name,metric:pct(reading?.cpu_pct),unit:'load',detail:fahrenheit(reading?.cpu_c),hot:(reading?.cpu_c??0)>80},
-    {id:'gpu',title:'Graphics',icon:CircuitBoard,name:reading?.gpu_name,metric:pct(reading?.gpu_pct),unit:'load',detail:fahrenheit(reading?.gpu_c),hot:(reading?.gpu_c??0)>80},
-    {id:'ram',title:'Memory',icon:MemoryStick,name:reading?gb(reading.ram_total)+' GB installed':null,metric:reading?gb(reading.ram_used):'—',unit:'GB used',detail:reading?'Roblox · '+gb(reading.roblox_ram)+' GB':'Roblox · —',hot:(memPct??0)>85},
+    {id:'cpu',title:'Processor',icon:Cpu,name:reading?.cpu_name,metric:pct(reading?.cpu_pct),unit:'Load',detail:fahrenheit(reading?.cpu_c),hot:(reading?.cpu_c??0)>80},
+    {id:'gpu',title:'Graphics',icon:CircuitBoard,name:reading?.gpu_name,metric:pct(reading?.gpu_pct),unit:'Load',detail:fahrenheit(reading?.gpu_c),hot:(reading?.gpu_c??0)>80},
+    {id:'ram',title:'Memory',icon:MemoryStick,name:reading?gb(reading.ram_total)+' GB installed':null,metric:reading?gb(reading.ram_used):'—',unit:'GB Used',detail:reading?'Roblox · '+gb(reading.roblox_ram)+' GB':'Roblox · —',hot:(memPct??0)>85},
     {id:'psu',title:'Power supply',icon:PlugZap,
       name:reading?.power_watts==null?'Awaiting PSU data':reading.power_partial?'Estimate · GPU excluded':reading.power_estimated?'Estimated wall draw':'Measured AC input',
       metric:reading?.power_watts==null?'—':String(Math.round(reading.power_watts)),unit:'W',

@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 const part = (x: number, y: number, z: number) =>
   new THREE.Vector3(x - 226.5, y - 233, z - 115).multiplyScalar(0.00623)
 const anchors = {
-  cpu: part(143, 337, 207),
+  cpu: part(143, 356, 208),
   gpu: part(82, 215, 185),
   ram: part(224, 337, 106),
   psu: part(88, 73, 221),
@@ -81,6 +81,7 @@ function studio(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
 }
 
 function terrain(scene: THREE.Scene) {
+  const floorY = part(0, 0, 0).y
   const geometry = new THREE.PlaneGeometry(30, 30, 32, 32)
   geometry.rotateX(-Math.PI / 2)
   const vertices = geometry.getAttribute('position')
@@ -90,7 +91,7 @@ function terrain(scene: THREE.Scene) {
     const distance = Math.min(1, Math.max(0, (Math.hypot(x, z) - 3) / 7))
     vertices.setY(
       i,
-      -1.55 +
+      floorY +
         distance *
           (0.8 * Math.sin(x * 0.65) + 0.58 * Math.cos(z * 0.8 + x * 0.42) + 0.24 * Math.sin(i * 31)),
     )

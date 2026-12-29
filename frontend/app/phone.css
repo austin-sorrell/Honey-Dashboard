@@ -53,7 +53,8 @@
   .hardware-monitor .hardware-stage {min-height:475px}
   .hardware-monitor .hw-card {width:41%;padding:7px 8px;gap:2px;overflow-wrap:anywhere}
   .hardware-monitor .hw-card strong {font-size:18px}
-  .hardware-monitor .hw-card :is(small,em,span),.hardware-monitor .hardware-footer span {font-size:10px;line-height:1.22}
+  .shell .hardware-monitor .hw-card strong em {font-size:11px}
+  .hardware-monitor .hw-card :is(small,span),.hardware-monitor .hardware-footer span {font-size:10px;line-height:1.22}
   .hardware-monitor .hw-card h3 {letter-spacing:.06em;gap:5px;font-size:9px}
   .hardware-monitor .hw-card[data-component=gpu] {bottom:calc(2% + 97px)}
   .hardware-monitor .hw-restart-actions {margin-top:3px;gap:4px}

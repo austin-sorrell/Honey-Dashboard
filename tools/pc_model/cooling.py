@@ -5,6 +5,7 @@ from math import cos, pi, sin
 import numpy as np
 
 from details import label, screw
+from sails import SAILS
 from geometry import (
     BOTTOM,
     FRONT,
@@ -127,15 +128,8 @@ def frame(c, phase, cpu=False):
     cylinder(c, 18.7, 21, "383a45", "satin", FRONT, 32, 1.75)
     cylinder(c + [11, 0, 0], 16, 2.5, "121419", "enamel", FRONT, 32, 0.72)
     cylinder(c + [-11, 0, 0], 14, 2.7, "202128", "polymer", FRONT, 24)
-    for j in range(3):
-        plate(
-            c + [12.43, j - 0.8, 3.7 - j * 3.4],
-            [(-2, -3), (0.9, -2.8), (1.5, 0.5), (0.1, 4.6), (-0.4, 0.2)],
-            0.25,
-            "efeff1",
-            "satin",
-            FRONT,
-        )
+    for sail in SAILS:
+        plate(c + [12.42, 0, 0], sail, 0, "efeff1", "satin", FRONT)
     led_ring(c + [12.5, 0, 0], 53, FRONT, 5.2, phase)
     led_ring(c + [11.5, 0, 0], 18.7, FRONT, 2.8, phase)
     # The inner lip catches light on the intake side of the window.

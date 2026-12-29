@@ -173,6 +173,9 @@ def plate(c, shape, t, color, mat="enamel", basis=SIDE, holes=()):
     v = np.concatenate(rings)
     tris = mapbox_earcut.triangulate_float64(v, ends).reshape(-1, 3)
     center = v @ basis[:, :2].T + c
+    if t == 0:  # One-sided printed markings need no edges or backing.
+        add(mat, center, tris, basis[:, 2], color)
+        return
     offset = basis[:, 2] * t * 0.5
     for side in [1, -1]:
         add(mat, center + side * offset, tris[:, ::side], basis[:, 2] * side, color)

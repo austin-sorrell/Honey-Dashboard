@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from sails import SAILS
 from details import filter_mesh, label, screw
 from geometry import (
     FRONT,
@@ -24,53 +25,25 @@ nickel = "999ba2"
 yellow = "ecc444"
 
 
-def lattice(c, basis, columns, rows, step, t):
-    # Four folded webs per cell. Actual openings reveal the turning intakes.
-    r = step / 2
-    a = 0.043 * step
-    # Solid X struts, plus a fine rim at each cell boundary.
-    for i in range(columns):
-        for j in range(rows):
-            p = (
-                c
-                + basis[:, 0] * (i - (columns - 1) * 0.5) * step
-                + basis[:, 1] * (j - (rows - 1) * 0.5) * step
-            )
-            cross = np.array(
-                [
-                    [-r, -r],
-                    [-r + 2 * a, -r],
-                    [0, -2 * a],
-                    [r - 2 * a, -r],
-                    [r, -r],
-                    [r, -r + 2 * a],
-                    [2 * a, 0],
-                    [r, r - 2 * a],
-                    [r, r],
-                    [r - 2 * a, r],
-                    [0, 2 * a],
-                    [-r + 2 * a, r],
-                    [-r, r],
-                    [-r, r - 2 * a],
-                    [-2 * a, 0],
-                    [-r, -r + 2 * a],
-                ]
-            )
-            plate(p, cross, t, steel, basis=basis)
-    for i in range(columns + 1):
-        box(
-            c + basis[:, 0] * (i - columns * 0.5) * step,
-            (a * 1.55, step * rows, t + 0.04),
-            steel,
-            basis=basis,
-        )
-    for j in range(rows + 1):
-        box(
-            c + basis[:, 1] * (j - rows * 0.5) * step,
-            (step * columns, a * 1.55, t + 0.06),
-            steel,
-            basis=basis,
-        )
+def lattice(columns, rows, pitch, badge=False):
+    """Punch opposing triangles. Six meet at each hub of the Airflow grille."""
+    half = pitch / 2
+    rise = half / np.sqrt(3)
+    holes = []
+    for i in range(columns * 2):
+        for j in range(-rows, rows + 1):
+            # Stagger the vertical edges and finish with half hexagons.
+            x = (i - columns + 0.5) * half
+            y = j * rise
+            direction = 1 if (i + j) % 2 else -1
+            triangle = np.array([[-half / 2, -rise], [-half / 2, rise], [half / 2, 0]])
+            triangle[:, 0] *= direction
+            triangle += [x, y]
+            center = triangle.mean(axis=0)
+            if badge and np.linalg.norm(center - [0, -171]) < 11:
+                continue
+            holes.append(center + (triangle - center) * 0.76)
+    return holes
 
 
 def front():
@@ -87,71 +60,79 @@ def front():
     plate(
         (446, 244, 115),
         rect(194, 406, 2),
-        2.4,
+        1.05,
         steel,
         basis=FRONT,
-        holes=[rect(144, 369)],
+        holes=lattice(7, 30, 20.55, badge=True),
     )
     for z in (19, 211):
         box((438, 244, z), (15, 404, 2.5), steel, b=0.45)
-    lattice(np.array([446, 244, 115]), FRONT, 8, 21, 17.5, 0.84)
-    # Folded side returns close the gap around the grille.
-    for z in (44, 186):
-        box((446, 244, z), (2.38, 369, 2.4), steel)
-    # Sail emblem at the lower front.
-    for i in range(3):
-        x = 107 + 4.6 * i
-        plate(
-            (447.5, 50 - i * 0.75, x),
-            [(0, 0), (4, 0), (3.4, 4), (-1, 7 + i * 1.8), (0.65, 3)],
-            0.42,
-            "cfd1d4",
-            "satin",
-            FRONT,
-        )
-    plate(
-        (447.5, 46.5, 115),
-        [(-10, 1), (9, 1), (5, -1.4), (-6, -1.4)],
-        0.4,
-        nickel,
-        "alloy",
-        FRONT,
-    )
+    for sail in SAILS:
+        plate((446.66, 73, 115), sail, 0.32, "c4c8cb", "satin", FRONT)
+
+
+def oval(width, height):
+    ring = circle(height / 2, 16)
+    ring[:, 0] += np.sign(ring[:, 0]) * ((width - height) / 2)
+    return ring
 
 
 def roof():
-    box((210, 459, 115), (406, 11, 228), steel, b=1.25)
-    box((188, 465, 121), (306, 1, 168), black, b=0.45)
-    filter_mesh((188, 465.6, 121), 301, 163, pitch=3.8)
-    box((39, 465.7, 121), (8, 0.57, 22), yellow, b=0.2)
-    # Top controls, viewed from the front. +Z is the user's left.
+    # Folded steel with through holes. Sockets extend below the roof skin.
     x = 383
-    for z, w, h in [(166, 16, 16), (134, 14, 7.5), (111, 9, 4.8), (67, 8, 8)]:
-        box(
-            (x, 464.58, z),
-            (w + 0.9, 0.42, h + 0.95),
-            nickel if z in (111, 134) else black,
-            b=0.15,
-        )
-        box((x, 464.89, z), (w, 0.44, h), "0a0b0e", b=0.15)
-    for z, w in [(166, 14.2), (67, 6.7)]:
-        box((x, 465.36, z), (w, 1.05, w), "494c53", b=0.38)
-    arc = np.linspace(0.56, 2 * np.pi - 0.56, 19)
+    cutouts = {
+        166: rect(16, 16, 0.85),
+        134: rect(14.8, 7.8, 0.45),
+        111: oval(10, 4.8),
+        89: circle(4.25, 20),
+        67: rect(8, 8, 0.65),
+    }
+    plate(
+        (210, 463.5, 115),
+        rect(406, 228, 1.2),
+        2,
+        steel,
+        basis=TOP,
+        holes=[shape + [x - 210, 115 - z] for z, shape in cutouts.items()],
+    )
+    for z in (4, 226):
+        box((210, 458, z), (406, 9, 6), steel, b=0.65)
+    box((188, 465, 121), (306, 1, 168), black, b=0.45)
+    filter_mesh((188, 465.7, 121), 301, 163, pitch=4.6)
+    box((39, 465.9, 121), (8, 0.57, 22), yellow, b=0.2)
+    for z, w in [(166, 14.45), (67, 6.6)]:
+        box((x, 461.8, z), (w + 3, 1.2, w + 3), "090a0b", "polymer")
+        box((x, 463.83, z), (w, 3.1, w), "494c53", b=0.42)
+    arc = np.linspace(0.56, 2 * np.pi - 0.56, 16)
     tube(
-        [(x - 3.8 * np.cos(a), 466, 166 + 3.8 * np.sin(a)) for a in arc],
-        0.39,
-        "d3f4ff",
+        [(x - 3.8 * np.cos(a), 465.44, 166 + 3.8 * np.sin(a)) for a in arc],
+        0.34,
+        "b0d9ef",
         "light",
         5,
     )
-    box((x - 3, 466, 166), (5, 0.24, 1), "cff2ff", "light")
-    box((x, 465.29, 132.1), (12, 0.53, 1.65), yellow, "polymer")
-    box((x, 465.25, 111), (6, 0.48, 0.91), nickel, "alloy")
-    cylinder((x, 464.91, 89), 4.5, 0.8, nickel, "alloy", TOP)
-    cylinder((x, 465.4, 89), 3.25, 0.44, "090b0c", "polymer", TOP)
+    box((x - 3, 465.46, 166), (5, 0.2, 0.85), "b0d9ef", "light")
+    # Nickel sleeves, molded tongues, contact pads and a dark socket floor.
+    for z, opening in [
+        (134, rect(13.1, 6.25, 0.3)),
+        (111, oval(8.9, 3.55)),
+        (89, circle(3.24, 20)),
+    ]:
+        plate((x, 460.65, z), cutouts[z] * 0.995, 8.1, nickel, "alloy", TOP, [opening])
+        plate((x, 456.3, z), cutouts[z], 0.6, "060609", "polymer", TOP)
+    box((x, 460, 132.4), (11.8, 6.8, 1.7), yellow, "polymer", 0.12)
+    box((x, 460, 111), (6.8, 6.8, 0.82), "34363c", "polymer", 0.12)
+    for z, count, pitch in [(133.3, 4, 2.45), (111.45, 10, 0.55)]:
+        for i in range(count):
+            box(
+                (x + (i - (count - 1) / 2) * pitch, 461.3, z),
+                (pitch * 0.45, 3.35, 0.12),
+                "dab66a",
+                "alloy",
+            )
     for z, txt in [(134, "USB"), (111, "C"), (89, "AUX"), (67, "R")]:
         label(
-            (395, 464.71, z),
+            (396, 464.68, z),
             txt,
             6 if len(txt) > 1 else 2,
             2.4,
@@ -176,7 +157,8 @@ def rear():
         basis=REAR,
         holes=vents + [rect(154, 88) + [0, -173]],
     )
-    lattice(np.array([6.6, 365, 149]), REAR, 8, 8, 14.1, 1)
+    holes = [h for h in lattice(7, 13, 16) if np.linalg.norm(h, axis=1).max() < 55]
+    plate((6.5, 365, 149), circle(58, 40), 0.9, steel, basis=REAR, holes=holes)
     for z in (88, 209):
         for y in [314, 404]:
             box((6.4, y, z), (1.45, 39, 3.8), black, b=0.49)
@@ -207,9 +189,17 @@ def rear():
         for z in (44, 66)
         for y in (372, 361, 351, 315)
     ]:
-        box((8, y, z), (1.6, h + 2, w + 2), nickel, "alloy", 0.3)
-        box((7.1, y, z), (0.45, h, w), black)
-        box((6.8, y - 1.4, z), (0.3, 2.1, w - 2), col)
+        plate(
+            (6.8, y, z),
+            rect(w + 2, h + 2, 0.5),
+            3.3,
+            nickel,
+            "alloy",
+            REAR,
+            [rect(w, h)],
+        )
+        box((8.24, y, z), (0.4, h, w), "090a0d")
+        box((6.95, y - 1.4, z), (2.25, 2.1, w - 2), col)
     for z, col in zip((42, 55, 68), ("819ab6", "90ad99", "bc808b")):
         for y in (282, 296):
             cylinder((7.1, y, z), 4.7, 3.5, col, "satin", REAR)
@@ -220,13 +210,62 @@ def rear():
     for z in [44, 186]:
         for y in [32, 108]:
             screw((6.79, y, z), 3, REAR)
-    for y, h in [(57, 24), (89, 18)]:
-        box((6.4, y, 68), (4, h, 32), trim, b=1)
-    box((3.8, 57, 68), (1.35, 19, 27), "070808", b=0.5)
+    # Recessed IEC C14 socket with chamfered shoulders and three flat pins.
+    socket = np.array([[-13, -9], [13, -9], [13, 4], [8, 9], [-8, 9], [-13, 4]])
+    plate((5.3, 57, 68), rect(32, 24, 1.5), 4.4, trim, "polymer", REAR, [socket])
+    plate((7.15, 57, 68), socket, 0.45, "090a0c", "polymer", REAR)
     for z in (61, 68, 75):
-        box((3, 57 if z == 68 else 54, z), (0.9, 5.5, 2.1), nickel, "alloy")
-    box((4, 89, 68), (3.5, 14, 25), black, b=0.56)
-    label((2, 89, 68), "I   O", 16, 6, basis=REAR)
+        box((4.7, 61 if z == 68 else 54, z), (4.65, 5.1, 1.7), nickel, "alloy", 0.23)
+    # A raised, tilted rocker seated inside a separate recessed surround.
+    plate((6, 89, 68), rect(32, 19, 1.6), 3, trim, "polymer", REAR, [rect(26, 15, 0.8)])
+    angle = 0.205
+    axis = REAR @ np.array(
+        [
+            [np.cos(angle), 0, -np.sin(angle)],
+            [0, 1, 0],
+            [np.sin(angle), 0, np.cos(angle)],
+        ]
+    )
+    pivot = np.array([4.65, 89, 68])
+    box(pivot, (24, 13.4, 4.1), "25272b", "polymer", 0.8, axis)
+    for sign, text in [(-1, "I"), (1, "O")]:
+        label(
+            pivot + axis @ [sign * 6, 0, 2.16],
+            text,
+            1.7 if sign < 0 else 5.5,
+            5.4,
+            "ebebee",
+            axis,
+        )
+
+
+def feet():
+    # The end rails continue down to short tapered corner shoes.
+    for x, depth in [(24, 32), (433, 40)]:
+        for side in (-1, 1):
+            outline = np.array(
+                [
+                    [0, 23.5],
+                    [0, 2],
+                    [1.1, 0.9],
+                    [21, 0.9],
+                    [23, 1.6],
+                    [46, 20.5],
+                    [51, 22],
+                    [51, 23.5],
+                ]
+            )
+            outline[:, 0] = side * (outline[:, 0] - 115)
+            plate((x, 0, 115), outline, depth, "303339", "polymer", REAR)
+            box((x, 1, 115 + side * 103), (depth - 3, 2, 20), black, "polymer", 0.4)
+            # Small reinforcement ribs at the inside return.
+            for d in (-1, 1):
+                box(
+                    (x + d * (depth / 2 - 2), 19, 115 + side * 83),
+                    (2, 6, 9),
+                    black,
+                    "polymer",
+                )
 
 
 def build_case():
@@ -235,10 +274,7 @@ def build_case():
     roof()
     box((211, 241, 3), (407, 425, 6), steel, b=1)
     box((212, 25, 115), (411, 6, 224), steel, b=0.9)
-    for x in (30, 432):
-        for z in (19, 211):
-            box((x, 12.6, z), (42, 23, 38), trim, b=1)
-            box((x, 1.2, z), (36, 2.4, 33), black, b=0.47)
+    feet()
     box((209, 281, 29), (396, 337, 5), black, b=0.8)
     # Raised cable cover and grommet behind the DIMMs.
     box((318, 282, 42), (63, 330, 21), "2b2f36", b=2)

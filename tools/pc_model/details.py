@@ -37,16 +37,24 @@ def label(c, text, w, h, color="e4e5ea", basis=SIDE):
 
 
 def filter_mesh(c, w, h, basis=TOP, pitch=3.5):
-    panel(c, (w, h), "697079", "filter", basis, 20, (w / pitch, h / pitch))
+    panel(
+        c, (w, h), "697079", "filter", basis, 20, (w / pitch, h / (pitch * np.sqrt(3)))
+    )
 
 
 def maps():
     # Perforations on the magnetic dust filter and the smaller blanking plates.
-    tex = Image.new("RGB", (64, 64), "#9a9a9a")
+    # Staggered hexagonal punches with a narrow lit edge. Two rows repeat
+    # every sqrt(3) pitches, including the split cells at the tile edges.
+    tex = Image.new("RGB", (128, 222), "#888888")
     draw = ImageDraw.Draw(tex)
-    for x, y in [(32, 32), (0, 0), (64, 0), (0, 64), (64, 64)]:
-        draw.ellipse((x - 18, y - 18, x + 18, y + 19), fill="#ebebeb")
-        draw.ellipse((x - 18, y - 19, x + 18, y + 17), fill="#101010")
+    for x, y in [(64, 111), (0, 0), (128, 0), (0, 222), (128, 222)]:
+        for r, offset, shade in [(63, 0, "#ececec"), (60, -2, "#080808")]:
+            points = [
+                (x + r * np.sin(a), y + offset + r * np.cos(a))
+                for a in np.arange(6) * np.pi / 3
+            ]
+            draw.polygon(points, fill=shade)
     # Motherboard copper paths under solder mask, vias and surface-mount pads.
     rng = np.random.default_rng(945)
     pcb = Image.new("RGB", (1024, 1280), "#23252a")

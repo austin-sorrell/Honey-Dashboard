@@ -250,7 +250,8 @@ def cooler():
     for y in [318, 356]:
         cylinder((143, y, 206.6), 4.4, 0.9, "18191d", "satin")
         screw((143, y, 207.2), 2.6)
-    label((143, 337, 206.54), "noctua", 23, 5, "b0b5c2")
+    label((143, 341, 206.54), "Cooler", 28, 6.5, "c6cad1")
+    label((143, 333, 206.54), "Master", 29, 6.5, "c6cad1")
     for y, s in [(274, -1), (400, 1)]:
         tube(
             [
