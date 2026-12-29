@@ -1,5 +1,4 @@
-## Dashboard v1.7 Test 28
+## Dashboard v1.7 Test 29
 
-- Centered Group Finder, aligned its controls and member counts, and matched the board’s group and equipment icons.
-- Fixed missing Pine Tree field art. Server rows now show compact requirements and shortcuts to open or copy public listings.
-- Added planter counters and resized the profile drawer and application dialogs.
+- Drag the top of the loading wizard to move it.
+- Click away to hide the wizard while startup or updates continue. Reopen start.bat to see progress, or choose Show status while the tray icon is available.
