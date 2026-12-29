@@ -1,6 +1,9 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import {
+  Check,
+  Circle,
+  Minus,
   ExternalLink,
   User,
   Bookmark,
@@ -22,8 +25,8 @@ const boards = [
   ['Private Servers', 'private-server', '/private'],
 ] as const
 const types = {
-  'puff-run': ['Puff Runs', '/puffshrooms', '#ecb55c'],
-  'sprout-party': ['Sprouts', '/sprout-parties', '#73d293'],
+  'puff-run': ['Puff Runs', '/puffshrooms', '#ac731f'],
+  'sprout-party': ['Sprouts', '/sprout-parties', '#76ce89'],
   'windy-bee': ['Windy Bee', '/windy-bee', '#9ed3f5'],
   stickbug: ['Stick Bug', '/stick-bug', '#cbad88'],
   'retro-swarm': ['Retro Swarm', '/retro-swarm', '#c1a0ff'],
@@ -129,7 +132,7 @@ const fieldName = (v: string) =>
   )[v] || v
 const fieldImage = (v: string) =>
   '/finder/' + fieldName(v).replaceAll('-', '') + '.png'
-const activity = (v: string, size = 22) => (
+const activity = (v: string, size = 21) => (
   <img src={'/finder/' + v + '.png'} width={size} height={size} alt="" />
 )
 const prefixes: Record<string, string> = {
@@ -341,7 +344,7 @@ function ProfileEditor({
                           disabled={!Number(p[v])}
                           onClick={() => change(v, String(Number(p[v]) - 1))}
                         >
-                          −
+                          <Minus size={13} />
                         </button>
                         {p[v] || 0}
                         <button
@@ -350,7 +353,7 @@ function ProfileEditor({
                             change(v, String(Number(p[v] || 0) + 1))
                           }
                         >
-                          +
+                          <Plus size={13} />
                         </button>
                       </div>
                     </div>
@@ -400,7 +403,7 @@ function Copy({ value, label }: { value: string; label: string }) {
           }
         }}
       >
-        <CopyIcon size={14} />
+        {result === 'Copied' ? <Check size={14} /> : <CopyIcon size={14} />}
         {result || label}
       </button>
       {result === 'Select to copy' && (
@@ -468,7 +471,7 @@ function Application({
           />
         )}
         <a href={link(g)} target="_blank" rel="noreferrer">
-          Continue on board ↗
+          Continue on board <ExternalLink size={14} />
         </a>
       </footer>
     </Panel>
@@ -505,17 +508,15 @@ function Details({
             const ok = meets(r, p)
             return (
               <p key={i}>
-                <b
-                  style={{
-                    color: ok
-                      ? '#31ce96'
-                      : ok === false
-                        ? '#ecb55c'
-                        : 'inherit',
-                  }}
-                >
-                  {ok ? '✓' : ok === false ? '×' : '○'}
-                </b>{' '}
+                <span className="gf-rule-mark">
+                  {ok ? (
+                    <Check size={17} color="#10c68d" aria-label="Met" />
+                  ) : ok === false ? (
+                    <X size={16} color="#e5bc78" aria-label="Unmet" />
+                  ) : (
+                    <Circle size={12} aria-label="Unknown" />
+                  )}
+                </span>
                 {ruleText(r)}{' '}
                 {ok !== undefined && ' · Yours ' + pretty(p[r.kind])}
               </p>
@@ -548,7 +549,7 @@ function Details({
       <footer>
         {g.full || g.type.endsWith('server') ? (
           <a href={link(g)} target="_blank" rel="noreferrer">
-            Open on board ↗
+            Open on board <ExternalLink size={14} />
           </a>
         ) : (
           <button className="gf-blue" onClick={() => set(true)}>
@@ -741,7 +742,7 @@ function Create({ initial, close }: { initial: Kind; close: () => void }) {
           <>
             <Copy key={summary} value={summary} label="Copy draft" />
             <a target="_blank" rel="noreferrer" href={host + types[kind][1]}>
-              Open board ↗
+              Open board <ExternalLink size={14} />
             </a>
           </>
         )}
@@ -808,17 +809,24 @@ function Listing({
             <div className="gf-fields">
               {g.slots.map(({ field, filled, capacity }, i) => {
                 const label =
-                  field.replaceAll('-', ' ') + ' · ' + filled + '/' + capacity
+                  pretty(field) +
+                  (g.claimable ? ' · ' + filled + '/' + capacity : '')
                 return fields.has(fieldName(field)) ? (
-                  <img
+                  <span
                     key={i}
-                    src={fieldImage(field)}
-                    width="26"
-                    height="26"
-                    alt={label}
+                    className="gf-stamp"
                     title={label}
-                    style={{ opacity: filled ? 1 : 0.32 }}
-                  />
+                    data-filled={filled > 0}
+                  >
+                    <img src={fieldImage(field)} alt={label} />
+                    {g.claimable && filled > 0 && (
+                      <img
+                        className="gf-check"
+                        src="/finder/check.webp"
+                        alt=""
+                      />
+                    )}
+                  </span>
                 ) : (
                   <span key={i}>{field}</span>
                 )
@@ -876,7 +884,7 @@ function Listing({
               }
             }}
           >
-            {copied ? '✓' : <CopyIcon size={15} />}
+            {copied ? <Check size={15} /> : <CopyIcon size={15} />}
           </button>
         </div>
       )}
@@ -923,7 +931,7 @@ export default function GroupFinder() {
     const ctl = new AbortController()
     let busy = false
     async function poll() {
-      if (document.hidden || busy) return
+      if (document.hidden || !navigator.onLine || busy) return
       busy = true
       try {
         const r = await fetch('/api/groups?board=' + board, {
@@ -943,11 +951,13 @@ export default function GroupFinder() {
       }
     }
     poll()
-    const id = setInterval(poll, board === 'run' ? 30000 : 100000)
+    const id = setInterval(poll, board === 'run' ? 15000 : 60000)
+    window.addEventListener('online', poll)
     document.addEventListener('visibilitychange', poll)
     return () => {
       ctl.abort()
       clearInterval(id)
+      window.removeEventListener('online', poll)
       document.removeEventListener('visibilitychange', poll)
     }
   }, [board])

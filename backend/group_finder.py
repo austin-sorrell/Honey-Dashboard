@@ -90,7 +90,7 @@ def register_groups(router):
         async with locks.setdefault(board, asyncio.Lock()):
             result = cache.get(board)
             now = time.time()
-            ttl = 25 if board == "run" else 90
+            ttl = 13 if board == "run" else 55
             if (not result or now - result["updated"] >= ttl) and now >= retry.get(board, 0):
                 try:
                     result = await asyncio.wait_for(fetch_board(request.app.state.client, board), 18)
