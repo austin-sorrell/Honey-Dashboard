@@ -1,43 +1,35 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import {
-  ArrowUpRight,
+  ExternalLink,
   User,
   Bookmark,
   Plus,
   X,
   Copy as CopyIcon,
   SlidersHorizontal,
-  Bug,
   ChevronRight,
-  Coffee,
-  Gamepad2,
   LayoutGrid,
-  Lock,
   Radio,
   Search,
-  Server,
-  Sprout,
-  Users,
-  Wind,
 } from 'lucide-react'
 
 const host = 'https://groups.beeswarm.live'
 const boards = [
-  ['Groups', Users, '/'],
-  ['Hangouts', Coffee, '/hangouts'],
-  ['Macro Servers', Server, '/servers'],
-  ['Private Servers', Lock, '/private'],
+  ['Groups', 'puff-run', '/'],
+  ['Hangouts', 'chill', '/hangouts'],
+  ['Macro Servers', 'macro-server', '/servers'],
+  ['Private Servers', 'private-server', '/private'],
 ] as const
 const types = {
-  'puff-run': ['Puff Runs', '/puffshrooms', Users, '#ecb55c'],
-  'sprout-party': ['Sprouts', '/sprout-parties', Sprout, '#73d293'],
-  'windy-bee': ['Windy Bee', '/windy-bee', Wind, '#9ed3f5'],
-  stickbug: ['Stick Bug', '/stick-bug', Bug, '#cbad88'],
-  'retro-swarm': ['Retro Swarm', '/retro-swarm', Gamepad2, '#c1a0ff'],
-  chill: ['Hangout', '/hangouts', Coffee, '#e4c475'],
-  'macro-server': ['Macro Server', '/servers', Server, '#7fb2ed'],
-  'private-server': ['Private Server', '/private', Lock, '#abb3c4'],
+  'puff-run': ['Puff Runs', '/puffshrooms', '#ecb55c'],
+  'sprout-party': ['Sprouts', '/sprout-parties', '#73d293'],
+  'windy-bee': ['Windy Bee', '/windy-bee', '#9ed3f5'],
+  stickbug: ['Stick Bug', '/stick-bug', '#cbad88'],
+  'retro-swarm': ['Retro Swarm', '/retro-swarm', '#c1a0ff'],
+  chill: ['Hangout', '/hangouts', '#e4c475'],
+  'macro-server': ['Macro Server', '/servers', '#7fb2ed'],
+  'private-server': ['Private Server', '/private', '#abb3c4'],
 } as const
 type Kind = keyof typeof types
 type Group = {
@@ -125,9 +117,38 @@ const gear: Record<string, string> = {
 }
 const pretty = (s: string) =>
   s.replace(/[_-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-function icon(v: string) {
+const fieldName = (v: string) =>
+  (
+    ({
+      pine: 'pine-tree',
+      blueflower: 'blue-flower',
+      mountain: 'mountain-top',
+      mountaintop: 'mountain-top',
+      pinetree: 'pine-tree',
+    }) as Record<string, string>
+  )[v] || v
+const fieldImage = (v: string) =>
+  '/finder/' + fieldName(v).replaceAll('-', '') + '.png'
+const activity = (v: string, size = 22) => (
+  <img src={'/finder/' + v + '.png'} width={size} height={size} alt="" />
+)
+const prefixes: Record<string, string> = {
+  collector: 'tool',
+  mask: 'mask',
+  sprinkler: 'sprinkler',
+  star_amulet: 'star',
+  star_passive: 'star',
+  cog_amulet: 'cog',
+}
+function icon(v: string, category = '') {
+  if (prefixes[category])
+    return activity(
+      prefixes[category] + '-' + (v === 'basic_sprinkler' ? 'basic' : v),
+      26,
+    )
+  v = fieldName(v)
   const src = fields.has(v)
-    ? '/items/' + v + '.png'
+    ? fieldImage(v)
     : planters.includes(v)
       ? '/effects/' +
         v.toLowerCase().replaceAll(' ', '') +
@@ -153,7 +174,7 @@ function meets(r: Rule, p: Profile) {
     return Number(v) >= r.minimum
   if (r.choices.length && gear[r.kind])
     return r.choices.some((x) =>
-      v.split(',').includes(x === 'pine' ? 'pine-tree' : x),
+      v.split(',').includes(r.kind === 'field' ? fieldName(x) : x),
     )
 }
 function match(g: Group, p: Profile) {
@@ -172,11 +193,13 @@ function link(g: Group) {
 
 function Panel({
   title,
+  group,
   close,
   children,
   modal = false,
 }: {
   title: string
+  group?: Group
   close: () => void
   children: React.ReactNode
   modal?: boolean
@@ -202,7 +225,24 @@ function Panel({
     >
       <div className="gf-inner">
         <header>
-          <strong>{title}</strong>
+          {group ? (
+            <div className="gf-details-heading">
+              <span
+                className="gf-symbol"
+                style={{ color: types[group.type][2] }}
+              >
+                {activity(group.type, 30)}
+              </span>
+              <div>
+                <small>
+                  {types[group.type][0]} · {group.region}
+                </small>
+                <strong style={{ display: 'block' }}>{title}</strong>
+              </div>
+            </div>
+          ) : (
+            <strong>{title}</strong>
+          )}
           <button aria-label="Close" onClick={close}>
             <X size={16} />
           </button>
@@ -216,11 +256,13 @@ function Tiles({
   items,
   value,
   set,
+  category = '',
   multi = false,
 }: {
   items: string[]
   value: string
   set: (s: string) => void
+  category?: string
   multi?: boolean
 }) {
   const selected = value.split(',').filter(Boolean)
@@ -241,8 +283,8 @@ function Tiles({
             )
           }
         >
-          {icon(v)}
-          {pretty(v)}
+          {icon(v, category)}
+          {pretty(fieldName(v))}
         </button>
       ))}
     </div>
@@ -261,7 +303,7 @@ function ProfileEditor({
   const change = (k: string, v: string) => set({ ...p, [k]: v })
   return (
     <Panel title="Game Profile" close={close}>
-      <section>
+      <section className="gf-profile-body">
         <p>
           Compare public requirements on this device. The board verifies
           eligibility when you join.
@@ -284,18 +326,34 @@ function ProfileEditor({
             {k === 'quest_policy' && (
               <>
                 <h3>Planters</h3>
-                <div className="gf-nums">
+                <div className="gf-nums gf-planters">
                   {planters.map((v) => (
-                    <label key={v}>
+                    <div
+                      key={v}
+                      className="gf-planter"
+                      data-active={Number(p[v]) > 0}
+                    >
                       {icon(v)}
-                      {v}
-                      <input
-                        type="number"
-                        min="0"
-                        value={p[v] || ''}
-                        onChange={(e) => change(v, e.target.value)}
-                      />
-                    </label>
+                      {v === 'Planter of Plenty' ? v : v + ' Planter'}
+                      <div>
+                        <button
+                          aria-label={'Remove ' + v}
+                          disabled={!Number(p[v])}
+                          onClick={() => change(v, String(Number(p[v]) - 1))}
+                        >
+                          −
+                        </button>
+                        {p[v] || 0}
+                        <button
+                          aria-label={'Add ' + v}
+                          onClick={() =>
+                            change(v, String(Number(p[v] || 0) + 1))
+                          }
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
                 <h3>Macro playstyle</h3>
@@ -303,6 +361,7 @@ function ProfileEditor({
             )}
             <h4>{pretty(k)}</h4>
             <Tiles
+              category={k}
               items={options.split(' ')}
               value={p[k] || ''}
               set={(v) => change(k, v)}
@@ -430,12 +489,10 @@ function Details({
 }) {
   const [apply, set] = useState(false)
   return (
-    <Panel title={g.title || types[g.type][0]} close={close}>
+    <Panel group={g} title={g.title || types[g.type][0]} close={close}>
       <section>
-        <p>
-          {types[g.type][0]} · {g.region} · {age(g.active)} ago
-        </p>
         <div className="gf-tabs">
+          <span>{age(g.active)} ago</span>
           <Copy label="Share" value={link(g)} />
           <button aria-pressed={saved} onClick={toggle}>
             <Bookmark size={15} />
@@ -552,14 +609,14 @@ function Create({ initial, close }: { initial: Kind; close: () => void }) {
         {steps[step] === 'Activity' && (
           <div className="gf-tiles">
             {(Object.keys(types) as Kind[]).slice(0, 6).map((k) => {
-              const [name, , Icon, color] = types[k]
+              const [name] = types[k]
               return (
                 <button
                   key={k}
                   aria-pressed={k === kind}
                   onClick={() => setKind(k)}
                 >
-                  <Icon size={24} color={color} />
+                  {activity(k, 28)}
                   {name}
                 </button>
               )
@@ -610,6 +667,7 @@ function Create({ initial, close }: { initial: Kind; close: () => void }) {
                   {gear[k] ? (
                     <Tiles
                       multi
+                      category={k}
                       items={gear[k].split(' ')}
                       value={rules[k] || ''}
                       set={(v) => setRules({ ...rules, [k]: v })}
@@ -700,83 +758,129 @@ function Listing({
   open: () => void
   status: string
 }) {
-  const [name, path, Icon, color] = types[g.type]
+  const [name, path, color] = types[g.type]
+  const server = g.type.endsWith('server')
+  const field = fieldName(g.slots[0]?.field || '')
+  const [copied, setCopied] = useState(false)
+  const title =
+    g.type === 'puff-run'
+      ? 'Puff Run'
+      : g.type === 'sprout-party'
+        ? 'Sprout Party'
+        : name
+  const subtitle = [
+    title,
+    age(g.active),
+    ...(server ? [pretty(field), ...g.rules.map(ruleText)] : []),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <a
-      className="gf-row"
-      onClick={(e) => {
-        if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
-          e.preventDefault()
-          open()
-        }
-      }}
-      href={host + path + '?groupId=' + g.id}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      <span className="gf-symbol" style={{ color }}>
-        {g.type === 'puff-run' ? (
-          <img width="26" height="26" src="/items/mushroom.png" alt="" />
-        ) : (
-          <Icon size={21} />
-        )}
-      </span>
-      <div className="gf-info">
-        <div>
-          <strong>{g.title || name}</strong>
-          {g.region && <small>{g.region}</small>}
-        </div>
-        <span>
-          {name} · {age(g.active)}
-          {g.level > 0 &&
-            ' · Lv. ' + g.level + (g.preferred ? ' preferred' : '+')}
-        </span>
-      </div>
-      <div className="gf-fields">
-        {g.slots.map(({ field, filled, capacity }, i) => {
-          const label =
-            field.replaceAll('-', ' ') + ' · ' + filled + '/' + capacity
-          return fields.has(field) ? (
-            <img
-              key={i}
-              src={'/items/' + field + '.png'}
-              width="26"
-              height="26"
-              alt={label}
-              title={label}
-              style={{ opacity: filled ? 1 : 0.42 }}
-            />
-          ) : (
-            <span key={i}>{field}</span>
-          )
-        })}
-      </div>
-      <span className="gf-cap">
-        {g.capacity <= 8 &&
-          Array.from({ length: g.capacity }, (_, i) => (
-            <i key={i} className={i < g.players ? 'taken' : ''} />
-          ))}
-        <span>
-          {g.players}
-          {g.capacity > 0 && '/' + g.capacity}
-        </span>
-      </span>
-      <span
-        className={
-          'gf-status ' +
-          (g.full
-            ? 'full'
-            : status === 'Unmet' ||
-                status === 'Check profile' ||
-                (!status && g.approval)
-              ? 'approval'
-              : '')
-        }
+    <div className="gf-entry">
+      <a
+        className={'gf-row' + (server ? ' gf-server' : '')}
+        onClick={(e) => {
+          if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+            e.preventDefault()
+            open()
+          }
+        }}
+        href={host + path + '?groupId=' + g.id}
+        target="_blank"
+        rel="noopener noreferrer"
       >
-        {g.full ? 'Full' : status || (g.approval ? 'Approval' : 'Open')}
-      </span>
-      <ChevronRight size={16} />
-    </a>
+        <span className="gf-symbol" style={{ color }}>
+          {server && fields.has(field) ? (
+            <img width={30} height={30} src={fieldImage(field)} alt="" />
+          ) : (
+            activity(g.type, 30)
+          )}
+        </span>
+        <div className="gf-info">
+          <div>
+            <strong>{g.title || name}</strong>
+            {g.region && <small>{g.region}</small>}
+          </div>
+          <span title={subtitle}>{subtitle}</span>
+        </div>
+        {!server && (
+          <>
+            <div className="gf-fields">
+              {g.slots.map(({ field, filled, capacity }, i) => {
+                const label =
+                  field.replaceAll('-', ' ') + ' · ' + filled + '/' + capacity
+                return fields.has(fieldName(field)) ? (
+                  <img
+                    key={i}
+                    src={fieldImage(field)}
+                    width="26"
+                    height="26"
+                    alt={label}
+                    title={label}
+                    style={{ opacity: filled ? 1 : 0.32 }}
+                  />
+                ) : (
+                  <span key={i}>{field}</span>
+                )
+              })}
+            </div>
+            <span className="gf-cap">
+              {g.capacity <= 8 &&
+                Array.from({ length: g.capacity }, (_, i) => (
+                  <i key={i} className={i < g.players ? 'taken' : ''} />
+                ))}
+              <span>
+                {g.players}
+                {g.capacity > 0 && '/' + g.capacity}
+              </span>
+            </span>
+            <span
+              className={
+                'gf-status ' +
+                (g.full
+                  ? 'full'
+                  : status === 'Unmet' ||
+                      status === 'Check profile' ||
+                      (!status && g.approval)
+                    ? 'approval'
+                    : '')
+              }
+            >
+              {g.full ? 'Full' : status || (g.approval ? 'Approval' : 'Open')}
+            </span>
+            <ChevronRight size={16} />
+          </>
+        )}
+      </a>
+      {server && (
+        <div className="gf-actions">
+          <a
+            href={link(g)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open listing"
+            title="Open listing"
+          >
+            <ExternalLink size={15} />
+          </a>
+          <button
+            title="Copy listing link"
+            aria-label="Copy listing link"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(link(g))
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1500)
+              } catch {
+                window.prompt('Copy listing link', link(g))
+              }
+            }}
+          >
+            {copied ? '✓' : <CopyIcon size={15} />}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -881,9 +985,9 @@ export default function GroupFinder() {
     setLimit(60)
   }
   return (
-    <div className="gf">
+    <div className="gf gf-board" data-server={tab >= 2}>
       <div className="gf-tabs">
-        {boards.map(([name, Icon], i) => (
+        {boards.map(([name, id], i) => (
           <button
             key={name}
             aria-pressed={tab === i}
@@ -897,7 +1001,7 @@ export default function GroupFinder() {
               setTab(i)
             }}
           >
-            <Icon size={16} />
+            {activity(id)}
             {name}
           </button>
         ))}
@@ -914,7 +1018,7 @@ export default function GroupFinder() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Public board <ArrowUpRight size={15} />
+          <ExternalLink size={15} /> Public board
         </a>
         <button
           aria-label="Create listing"
@@ -978,22 +1082,13 @@ export default function GroupFinder() {
           </button>
           {Object.entries(types)
             .slice(0, 5)
-            .map(([id, [name, , Icon, color]]) => (
+            .map(([id, [name]]) => (
               <button
                 key={id}
                 aria-pressed={kind === id}
                 onClick={() => setKind(id)}
               >
-                {id === 'puff-run' ? (
-                  <img
-                    width="18"
-                    height="18"
-                    src="/items/mushroom.png"
-                    alt=""
-                  />
-                ) : (
-                  <Icon color={color} size={16} />
-                )}
+                {activity(id)}
                 {name}
               </button>
             ))}
@@ -1011,22 +1106,36 @@ export default function GroupFinder() {
             </button>
           ))}
         </div>
+        <div className="gf-summary" role="status">
+          <span>
+            {feed
+              ? list.length +
+                ' ' +
+                (tab < 2 ? 'groups' : 'servers') +
+                (feed.partial ? ' · Partial list' : '')
+              : error
+                ? 'Board unavailable'
+                : 'Loading groups…'}
+          </span>
+        </div>
         <label>
           <Search size={16} />
           <input
             type="search"
-            placeholder="Search groups or fields"
+            placeholder={tab >= 2 ? 'Search servers...' : 'Search...'}
             aria-label="Search groups or fields"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <button aria-pressed={looking} onClick={() => setLooking(!looking)}>
-          <Radio size={15} />
-          {looking
-            ? 'Cancel search'
-            : 'Look for ' + (tab < 2 ? 'groups' : 'servers')}
-        </button>
+        {tab < 2 && (
+          <button aria-pressed={looking} onClick={() => setLooking(!looking)}>
+            <Radio size={15} />
+            {looking
+              ? 'Cancel search'
+              : 'Look for ' + (tab < 2 ? 'groups' : 'servers')}
+          </button>
+        )}
         <button
           aria-expanded={filters}
           aria-pressed={filters || !!mode || !!region || hide}
@@ -1068,31 +1177,17 @@ export default function GroupFinder() {
                 <option key={r}>{r}</option>
               ))}
           </select>
+          {tab >= 2 && (
+            <button aria-pressed={looking} onClick={() => setLooking(!looking)}>
+              Profile matches
+            </button>
+          )}
           <button aria-pressed={hide} onClick={() => setHide(!hide)}>
             Hide full
           </button>
         </div>
       )}
-      <div className="gf-summary" role="status">
-        <span>
-          {feed
-            ? list.length +
-              ' ' +
-              (tab < 2 ? 'groups' : 'servers') +
-              (feed.partial ? ' · Partial list' : '')
-            : error
-              ? 'Board unavailable'
-              : 'Loading groups…'}
-        </span>
-        <span>
-          <Radio size={14} />
-          {error
-            ? 'Updates paused · Retrying…'
-            : feed
-              ? 'Updated ' + age(feed.updated) + ' ago'
-              : 'beeswarm.live'}
-        </span>
-      </div>
+      {error && feed && <div role="status">Updates paused · Retrying…</div>}
       {!feed &&
         !error &&
         Array.from({ length: 6 }, (_, i) => (
@@ -1117,10 +1212,6 @@ export default function GroupFinder() {
           <button onClick={reset}>Reset filters</button>
         </div>
       )}
-      <small>
-        Listings from beeswarm.live. Open a listing to check requirements and
-        join on the public board.
-      </small>
     </div>
   )
 }
