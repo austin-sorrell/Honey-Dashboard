@@ -1,5 +1,5 @@
-## Dashboard v1.7 Test 32
+## Dashboard v1.7 Test 33
 
-- On localhost, update your wizard-linked Revolution Macro from Releases in one click when a verified newer stable build is available.
-- Dashboard checks the official Windows download and waits up to ten minutes for Revolution to close. Reopen Revolution normally after installation.
-- Keeps the original folder and filename, leaves settings files alone and saves the previous EXE beside it as a .dashboard.bak file.
+- Group Finder uses the Dashboard font, refined card corners, button gradients and adjusted icon sizes.
+- Occupied field slots show the original green check. Available fields stay dimmed.
+- Groups and Hangouts refresh every 15 seconds, server lists every minute. Background tabs and offline browsers skip polling.
