@@ -281,6 +281,18 @@ function Login({ success }: { success: () => void }) {
 }
 
 export default function Dashboard() {
+  useEffect(() => {
+    const root = document.documentElement
+    const pointer = () => { root.dataset.pointerFocus = "true" }
+    const keyboard = () => { delete root.dataset.pointerFocus }
+    document.addEventListener("pointerdown", pointer, true)
+    document.addEventListener("keydown", keyboard, true)
+    return () => {
+      document.removeEventListener("pointerdown", pointer, true)
+      document.removeEventListener("keydown", keyboard, true)
+      keyboard()
+    }
+  }, [])
   const [signout, setSignout] = useState(false)
   const [view, setView] = useState<View>('Overview'),
     [scope, setScope] = useState<Scope>('all'),

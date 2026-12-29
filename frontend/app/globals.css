@@ -2386,3 +2386,12 @@ button:not(:disabled):is([data-sensitive],.danger,.hw-restart-actions button,[ar
 .macro-downloads .revo-target,.revo-progress{margin:10px 0;line-height:1.5}
 .revo-progress progress{display:block;width:100%;accent-color:#438aff;margin-top:8px}
 .macro-downloads a.macro-guide:has(svg){display:inline-flex;gap:6px;align-items:center}
+
+/* Avoid native tap flashes and pointer focus rings, including dialog autofocus. */
+* { -webkit-tap-highlight-color: transparent; }
+:root[data-pointer-focus] :focus:not(.critical-event) {
+  outline: none;
+}
+:root[data-pointer-focus] :is(input, textarea, select):focus {
+  border-color: #478aec;
+}

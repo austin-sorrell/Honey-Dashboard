@@ -1,6 +1,9 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import {
+  Ban,
+  ChevronDown,
+  Save,
   Check,
   Circle,
   Minus,
@@ -58,7 +61,7 @@ type Feed = {
   partial: boolean
 }
 const fields = new Set(
-  'bamboo blue-flower cactus clover coconut dandelion mountain-top mushroom pepper pine-tree pineapple pumpkin rose spider strawberry stump sunflower'.split(
+  'sunflower dandelion mushroom blue-flower clover strawberry spider bamboo pineapple stump cactus pumpkin pine-tree rose mountain-top pepper coconut'.split(
     ' ',
   ),
 )
@@ -104,8 +107,8 @@ const numeric = [
 const ranks = 'bronze silver gold diamond supreme'
 const gear: Record<string, string> = {
   hive_color: 'blue red white mixed',
-  mask: 'honey bubble fire gummy diamond demon',
-  collector: 'porcelain_dipper petal_wand tide_popper dark_scythe gummyballer',
+  mask: 'honey fire bubble demon diamond gummy',
+  collector: 'porcelain_dipper petal_wand dark_scythe tide_popper gummyballer',
   sprinkler:
     'basic_sprinkler silver_soakers golden_gushers diamond_drenchers supreme_saturator',
   star_amulet: ranks,
@@ -195,6 +198,7 @@ function link(g: Group) {
 }
 
 function Panel({
+  subtitle,
   title,
   group,
   close,
@@ -202,6 +206,7 @@ function Panel({
   modal = false,
 }: {
   title: string
+  subtitle?: string
   group?: Group
   close: () => void
   children: React.ReactNode
@@ -244,7 +249,10 @@ function Panel({
               </div>
             </div>
           ) : (
-            <strong>{title}</strong>
+            <div>
+              <strong>{title}</strong>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
           )}
           <button aria-label="Close" onClick={close}>
             <X size={16} />
@@ -255,13 +263,25 @@ function Panel({
     </dialog>
   )
 }
+function hiveIcon(v: string) {
+  return v === 'mixed' ? (
+    <span className="gp-mixed" />
+  ) : (
+    activity(
+      'mask-' + (v === 'red' ? 'demon' : v === 'white' ? 'gummy' : 'diamond'),
+      24,
+    )
+  )
+}
 function Tiles({
+  editor = false,
   items,
   value,
   set,
   category = '',
   multi = false,
 }: {
+  editor?: boolean
   items: string[]
   value: string
   set: (s: string) => void
@@ -270,7 +290,13 @@ function Tiles({
 }) {
   const selected = value.split(',').filter(Boolean)
   return (
-    <div className="gf-tiles">
+    <div className="gf-tiles" data-category={category}>
+      {editor && !multi && (
+        <button aria-label="None" aria-pressed={!value} onClick={() => set('')}>
+          <Ban size={27} />
+          {category !== 'hive_color' && 'None'}
+        </button>
+      )}
       {items.map((v) => (
         <button
           key={v}
@@ -286,10 +312,63 @@ function Tiles({
             )
           }
         >
-          {icon(v, category)}
-          {pretty(fieldName(v))}
+          {category === 'hive_color' ? hiveIcon(v) : icon(v, category)}
+          <span>
+            {category === 'mask' ? (
+              pretty(v) + ' Mask'
+            ) : v === 'gummyballer' ? (
+              <>
+                Gummy
+                <wbr />
+                baller
+              </>
+            ) : v === 'pepper' ? (
+              'Pepper Patch'
+            ) : /^[0-9]+s$/.test(v) ? (
+              v
+            ) : (
+              pretty(fieldName(v))
+            )}
+          </span>
         </button>
       ))}
+    </div>
+  )
+}
+const bees =
+  'baby basic bear bomber brave bubble bucko bumble buoyant carpenter cobalt commander cool crimson demo demon diamond digital exhausted festive fire frosty fuzzy gummy hasty honey lion looker music ninja photon precise puppy rad rage rascal riley shocked shy spicy stubborn tabby tadpole vector vicious windy'.split(
+    ' ',
+  )
+const drives = ['blue', 'red', 'white', 'glitched']
+const labels: Record<string, string> = {
+  collector: 'Tool',
+  star_passive: 'Star passives',
+  quest_policy: 'Quests',
+  mondo: 'Mondo Chick',
+  field: 'Fields',
+}
+function ProfileSection({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
+  const [open, toggle] = useState(true)
+  return (
+    <div className="gp-section">
+      <button
+        className="gp-heading"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
+        {title}
+        <span>
+          {open ? 'Hide' : 'Show'}
+          <ChevronDown size={14} />
+        </span>
+      </button>
+      {open && children}
     </div>
   )
 }
@@ -303,86 +382,298 @@ function ProfileEditor({
   close: () => void
 }) {
   const [p, set] = useState(profile)
-  const change = (k: string, v: string) => set({ ...p, [k]: v })
+  const [error, report] = useState('')
+  const [reading, read] = useState(false)
+  const upload = useRef<HTMLInputElement>(null)
+  const change = (k: string, v: string) => set((old) => ({ ...old, [k]: v }))
+  const selected = (p.bees ?? 'buoyant,tadpole')
+    .split(',')
+    .filter((b) => bees.includes(b))
+  const total = planters.reduce((sum, k) => sum + Number(p[k] || 0), 0)
+  function number(k: string, label: string, limit?: number) {
+    return (
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label={label}
+        min={0}
+        max={limit}
+        value={p[k] || ''}
+        onChange={(e) => {
+          const value = e.target.value
+          if (value && !e.target.validity.valid) return
+          const next = { ...p, [k]: value }
+          if (k.startsWith('drive_'))
+            next.digital_bee_drives = drives.every((d) => !next['drive_' + d])
+              ? ''
+              : String(
+                  drives.reduce(
+                    (n, d) => n + Number(next['drive_' + d] || 0),
+                    0,
+                  ),
+                )
+          if (
+            k.startsWith('count_') &&
+            value &&
+            Number(next[k.replace('count_', 'gifted_')]) > Number(value)
+          )
+            next[k.replace('count_', 'gifted_')] = value
+          set(next)
+        }}
+      />
+    )
+  }
+  function options(k: string) {
+    return (
+      <div key={k}>
+        <h4>
+          {labels[k] ||
+            pretty(k)
+              .replace(' Amulet', ' amulet')
+              .replace(' Interrupt', ' interrupt')}
+        </h4>
+        <Tiles
+          category={k}
+          items={gear[k].split(' ')}
+          value={p[k] || ''}
+          set={(v) => change(k, v)}
+          multi={k === 'field' || k === 'star_passive'}
+          editor
+        />
+      </div>
+    )
+  }
+  async function photo(file: File) {
+    report('')
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+      file.size > 2 * 1024 * 1024
+    ) {
+      report('Choose a JPEG, PNG or WebP up to 2 MB.')
+      return
+    }
+    read(true)
+    try {
+      const src = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader()
+        r.onerror = reject
+        r.onload = () => resolve(String(r.result))
+        r.readAsDataURL(file)
+      })
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      change('photo', src)
+    } catch {
+      report('Could not open this image.')
+    } finally {
+      read(false)
+    }
+  }
   return (
-    <Panel title="Game Profile" close={close}>
+    <Panel
+      title="Game Profile"
+      close={close}
+      subtitle="Your profile helps check which groups you qualify for."
+    >
       <section className="gf-profile-body">
-        <p>
-          Compare public requirements on this device. The board verifies
-          eligibility when you join.
-        </p>
-        <div className="gf-nums">
-          {numeric.map((k) => (
-            <label key={k}>
-              {pretty(k)}
-              <input
-                type="number"
-                min="0"
-                value={p[k] || ''}
-                onChange={(e) => change(k, e.target.value)}
-              />
-            </label>
-          ))}
+        <h3>Hive</h3>
+        <h4>Hive photo</h4>
+        <div className="gp-inline">
+          {p.photo ? (
+            <img src={p.photo} alt="Hive" className="gp-photo" />
+          ) : (
+            hiveIcon(p.hive_color || 'blue')
+          )}
+          <input
+            hidden
+            type="file"
+            ref={upload}
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void photo(f)
+              e.target.value = ''
+            }}
+          />
+          <button disabled={reading} onClick={() => upload.current?.click()}>
+            Upload
+          </button>
+          {p.photo && (
+            <button onClick={() => change('photo', '')}>Remove</button>
+          )}
         </div>
-        {Object.entries(gear).map(([k, options]) => (
-          <div key={k}>
-            {k === 'quest_policy' && (
-              <>
-                <h3>Planters</h3>
-                <div className="gf-nums gf-planters">
-                  {planters.map((v) => (
-                    <div
-                      key={v}
-                      className="gf-planter"
-                      data-active={Number(p[v]) > 0}
-                    >
-                      {icon(v)}
-                      {v === 'Planter of Plenty' ? v : v + ' Planter'}
-                      <div>
-                        <button
-                          aria-label={'Remove ' + v}
-                          disabled={!Number(p[v])}
-                          onClick={() => change(v, String(Number(p[v]) - 1))}
-                        >
-                          <Minus size={13} />
-                        </button>
-                        {p[v] || 0}
-                        <button
-                          aria-label={'Add ' + v}
-                          onClick={() =>
-                            change(v, String(Number(p[v] || 0) + 1))
-                          }
-                        >
-                          <Plus size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <h3>Macro playstyle</h3>
-              </>
-            )}
-            <h4>{pretty(k)}</h4>
-            <Tiles
-              category={k}
-              items={options.split(' ')}
-              value={p[k] || ''}
-              set={(v) => change(k, v)}
-              multi={k === 'field' || k === 'star_passive'}
-            />
-          </div>
-        ))}
+        {error && <p role="alert">{error}</p>}
+        <p>
+          JPEG, PNG or WebP up to 2 MB. This profile and photo stay on this
+          device.
+        </p>
+        <a className="gp-board" href={host} target="_blank" rel="noreferrer">
+          Manage photo sharing and Discord alerts on the public board{' '}
+          <ExternalLink size={14} />
+        </a>
         <label>
+          Roblox username
+          <input
+            value={p.username || ''}
+            maxLength={20}
+            onChange={(e) => change('username', e.target.value)}
+          />
+        </label>
+        <h4>Hive color</h4>
+        <Tiles
+          category="hive_color"
+          editor
+          items={['red', 'blue', 'white', 'mixed']}
+          value={p.hive_color || ''}
+          set={(v) => change('hive_color', v)}
+        />
+        <div className="gp-four">
+          {['hive_level', 'hive_slots', 'bee_count', 'gifted_count'].map(
+            (k) => (
+              <label key={k}>
+                {pretty(k).replace(/ (\w)/, (s) => s.toLowerCase())}
+                {number(k, pretty(k))}
+              </label>
+            ),
+          )}
+        </div>
+        <ProfileSection title="Your Bees">
+          {selected.map((b) => (
+            <div key={b} className="gp-bee">
+              {activity('face-' + b, 30)}
+              <strong>{pretty(b)} Bee</strong>
+              <label>Count{number('count_' + b, pretty(b) + ' count')}</label>
+              <label>
+                Gifted
+                {number(
+                  'gifted_' + b,
+                  pretty(b) + ' gifted',
+                  p['count_' + b] ? Number(p['count_' + b]) : undefined,
+                )}
+              </label>
+              <button
+                aria-label={'Remove ' + pretty(b) + ' Bee'}
+                onClick={() => {
+                  const next: Profile = {
+                    ...p,
+                    bees: selected.filter((x) => x !== b).join(','),
+                  }
+                  delete next['count_' + b]
+                  delete next['gifted_' + b]
+                  set(next)
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          ))}
+          {selected.length < bees.length && (
+            <label className="gp-add">
+              <Plus size={15} />
+              Add another bee
+              <select
+                aria-label="Add another bee"
+                value=""
+                onChange={(e) =>
+                  change('bees', [...selected, e.target.value].join(','))
+                }
+              >
+                <option value="" disabled>
+                  Choose a bee
+                </option>
+                {bees
+                  .filter((b) => !selected.includes(b))
+                  .map((b) => (
+                    <option value={b} key={b}>
+                      {pretty(b)} Bee
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+        </ProfileSection>
+        <ProfileSection title="Equipment">
+          <p>Click a selected tile again to clear it.</p>
+          {[
+            'mask',
+            'collector',
+            'sprinkler',
+            'star_amulet',
+            'star_passive',
+            'cog_amulet',
+          ].map(options)}
+        </ProfileSection>
+        <ProfileSection title="Planters">
+          <p>{total} / 18 total</p>
+          <div className="gf-nums gf-planters">
+            {planters.map((v) => (
+              <div
+                key={v}
+                className="gf-planter"
+                data-active={Number(p[v]) > 0}
+              >
+                {icon(v)}
+                {v === 'Planter of Plenty' ? v : v + ' Planter'}
+                <div>
+                  <button
+                    aria-label={'Remove ' + v}
+                    disabled={!Number(p[v])}
+                    onClick={() => change(v, String(Number(p[v]) - 1))}
+                  >
+                    <Minus size={13} />
+                  </button>
+                  {p[v] || 0}
+                  <button
+                    aria-label={'Add ' + v}
+                    disabled={total >= 18}
+                    onClick={() => change(v, String(Number(p[v] || 0) + 1))}
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </ProfileSection>
+        <ProfileSection title="Digital Bee drives">
+          {p.digital_bee_drives && drives.every((d) => !p['drive_' + d]) && (
+            <p>
+              Saved total of {p.digital_bee_drives} drives. Enter individual
+              counts to replace it.
+            </p>
+          )}
+          <div className="gp-four">
+            {drives.map((d) => (
+              <label className="gp-drive" key={d}>
+                {activity('drives-' + d, 30)}
+                {pretty(d)} Drive{number('drive_' + d, pretty(d) + ' Drive')}
+              </label>
+            ))}
+          </div>
+        </ProfileSection>
+        <ProfileSection title="Macro playstyle">
+          {[
+            'quest_policy',
+            'mondo',
+            'gather_interrupt',
+            'boosting',
+            'field',
+          ].map(options)}
+        </ProfileSection>
+        <label className="gp-section">
           Playstyle note
           <input
             value={p.note || ''}
             maxLength={240}
+            placeholder="e.g. Prefer macro nights, NA evenings"
             onChange={(e) => change('note', e.target.value)}
           />
         </label>
       </section>
       <footer>
-        <button className="gf-blue" onClick={() => save(p)}>
+        <button className="gf-blue" disabled={reading} onClick={() => save(p)}>
+          <Save size={15} />
           Save profile
         </button>
       </footer>
