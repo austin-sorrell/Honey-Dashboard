@@ -1,4 +1,5 @@
 [
+  ["1.7 Test 37", "Group Finder now hides full groups by default to match the public board. Toggle Hide full under Filters to see them."],
   ["1.7 Test 36", "Redesigned Game Profile with bee counts, equipment, drives and playstyle settings. Removed pointer focus flashes."],
   ["1.7 Test 35", "Click away from Auto Update to minimize it while Dashboard continues updating in the background."],
   ["1.7 Test 34", "Transparent sidebar honey logo and a consistent Group Finder background in both themes."],

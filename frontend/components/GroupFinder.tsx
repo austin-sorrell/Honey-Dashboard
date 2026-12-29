@@ -1188,7 +1188,7 @@ export default function GroupFinder() {
     [kind, setKind] = useState(''),
     [q, setQ] = useState('')
   const [region, setRegion] = useState(''),
-    [hide, setHide] = useState(false),
+    [hideOverride, setHide] = useState<boolean>(),
     [limit, setLimit] = useState(60)
   const [feed, setFeed] = useState<Feed>(),
     [error, setError] = useState(false)
@@ -1252,6 +1252,9 @@ export default function GroupFinder() {
       document.removeEventListener('visibilitychange', poll)
     }
   }, [board])
+  // Match the public board without fetching a second copy for the filter.
+  const hideByDefault = board === 'run' && view === 'Browse'
+  const hide = hideOverride ?? hideByDefault
   const rows = (feed?.groups || []).filter((g) => {
     if (tab === 1) return g.type === 'chill'
     if (tab !== 0) return g.type === board
@@ -1278,7 +1281,7 @@ export default function GroupFinder() {
     setKind('')
     setRegion('')
     setQ('')
-    setHide(false)
+    setHide(undefined)
     setView('Browse')
     setLooking(false)
     setMode('')
@@ -1412,7 +1415,8 @@ export default function GroupFinder() {
             {feed
               ? list.length +
                 ' ' +
-                (tab < 2 ? 'groups' : 'servers') +
+                (tab < 2 ? 'group' : 'server') +
+                (list.length === 1 ? '' : 's') +
                 (feed.partial ? ' · Partial list' : '')
               : error
                 ? 'Board unavailable'
@@ -1439,7 +1443,7 @@ export default function GroupFinder() {
         )}
         <button
           aria-expanded={filters}
-          aria-pressed={filters || !!mode || !!region || hide}
+          aria-pressed={filters || !!mode || !!region || hide !== hideByDefault}
           onClick={() => setFilters(!filters)}
         >
           <SlidersHorizontal size={15} />
